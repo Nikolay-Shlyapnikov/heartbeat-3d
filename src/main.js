@@ -110,7 +110,7 @@ async function main() {
 
 
   const tThumb = performance.now();
-  const thumbs = makeThumbs(acts, [2, 3]);
+  const thumbs = makeThumbs(acts, [2, 3, HUB + 1]); // cathedral, parametric, planet
   thumbs[0].act = 1; // the cathedral panel replays the close-up and the wide shot
   acts[0].setThumbs(thumbs);
   acts[HUB].setThumbs(thumbs);

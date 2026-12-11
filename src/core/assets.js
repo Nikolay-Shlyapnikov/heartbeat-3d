@@ -84,6 +84,16 @@ export class Assets {
         this.waterNormals = t;
       }),
     );
+    this.earth = {};
+    for (const k of ['day', 'night', 'brc']) {
+      jobs.push(
+        tl.loadAsync(`${BASE}textures/earth/${k}.jpg`).then((t) => {
+          if (k !== 'brc') t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = Math.min(16, this.maxAniso);
+          this.earth[k] = t;
+        }),
+      );
+    }
     await Promise.all(jobs);
     pm.dispose();
     return this;

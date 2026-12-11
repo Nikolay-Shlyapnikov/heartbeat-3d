@@ -1,5 +1,5 @@
-// The sphere becomes the Earth: a dotted globe turns to show Russia (highlighted), then zooms
-// towards Moscow.
+// The sphere becomes the Earth: a photographic planet (NASA Blue Marble / Black Marble) with a sun
+// glint on the sea, drifting clouds and city lights turns to show Russia, then dives to Moscow.
 import * as THREE from 'three';
 import { feature } from 'topojson-client';
 import countries from 'world-atlas/countries-110m.json';
@@ -11,7 +11,7 @@ const MOSCOW = { lat: 55.75, lon: 37.62 };
 const RUSSIA = { lat: 62, lon: 80 };
 const RAD = 3;
 
-function drawGeo(ctx, geom, W, H) {
+function drawGeo(ctx, geom, W, H, stroke = false) {
   const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
   ctx.beginPath();
   for (const poly of polys) {
@@ -25,72 +25,120 @@ function drawGeo(ctx, geom, W, H) {
       ctx.closePath();
     }
   }
-  ctx.fill('evenodd');
+  if (stroke) ctx.stroke();
+  else ctx.fill('evenodd');
 }
 
-function globeTextures() {
-  const W = 2048, H = 1024;
+/** Russia mask for the highlight: R = soft fill, G = border line. */
+function russiaTexture() {
+  const W = 4096, H = 2048;
   const fc = feature(countries, countries.objects.countries);
-  const land = canvas(W, H), lc = land.getContext('2d');
-  lc.fillStyle = '#fff';
-  const ru = canvas(W, H), rc = ru.getContext('2d');
-  rc.fillStyle = '#fff';
-  for (const f of fc.features) {
-    if (!f.geometry) continue;
-    drawGeo(lc, f.geometry, W, H);
-    if (f.id === '643' || f.properties?.name === 'Russia') drawGeo(rc, f.geometry, W, H);
-  }
-  const ld = lc.getImageData(0, 0, W, H).data;
-  const rd = rc.getImageData(0, 0, W, H).data;
-
-  // dots: R = land dot, G = Russia dot, B = Russia soft fill
-  const out = canvas(W, H), oc = out.getContext('2d');
-  oc.fillStyle = '#000';
-  oc.fillRect(0, 0, W, H);
-  const step = 9;
-  for (let y = step / 2; y < H; y += step) {
-    const lat = 90 - (y / H) * 180;
-    const sx = step / Math.max(0.15, Math.cos((lat * Math.PI) / 180));
-    for (let x = 0; x < W; x += sx) {
-      const i = (Math.floor(y) * W + Math.floor(x)) * 4;
-      if (ld[i] < 128) continue;
-      const isRu = rd[i] > 128;
-      oc.fillStyle = isRu ? '#ffff00' : '#ff0000';
-      oc.beginPath();
-      oc.ellipse(x, y, 2.6 * (sx / step), 2.6, 0, 0, Math.PI * 2);
-      oc.fill();
-    }
-  }
-  oc.globalCompositeOperation = 'lighter';
-  oc.filter = 'blur(6px)';
-  const blue = canvas(W, H), bc = blue.getContext('2d');
-  bc.drawImage(ru, 0, 0);
-  bc.globalCompositeOperation = 'source-in';
-  bc.fillStyle = '#0000ff';
-  bc.fillRect(0, 0, W, H);
-  oc.drawImage(blue, 0, 0);
-  oc.filter = 'none';
+  const ru = fc.features.find((f) => f.id === '643' || f.properties?.name === 'Russia');
+  const out = canvas(W, H), c = out.getContext('2d');
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, W, H);
+  c.filter = 'blur(10px)';
+  c.fillStyle = '#ff0000';
+  drawGeo(c, ru.geometry, W, H);
+  c.filter = 'none';
+  c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = '#00ff00';
+  c.lineWidth = 3;
+  c.lineJoin = 'round';
+  drawGeo(c, ru.geometry, W, H, true);
   const t = new THREE.CanvasTexture(out);
   t.anisotropy = 8;
   return t;
 }
 
-const globeVS = /* glsl */ `
-  varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-  void main(){ vUv = uv; vN = normalize(normalMatrix*normal); vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
-const globeFS = /* glsl */ `
-  uniform sampler2D tMap; uniform float uHi; uniform float uT; uniform float uFade;
-  varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+const earthVS = /* glsl */ `
+  varying vec2 vUv; varying vec3 vN; varying vec3 vE; varying vec3 vNo; varying vec3 vW;
   void main(){
-    vec4 m = texture2D(tMap, vUv);
-    vec3 V = normalize(cameraPosition - vW);
-    float facing = max(dot(normalize(vN), V), 0.);
-    vec3 ocean = vec3(0.012, 0.03, 0.07) + vec3(0.02,0.05,0.1)*facing;
-    vec3 dot = vec3(0.35, 0.55, 0.85)*m.r;
-    vec3 ru = mix(vec3(0.35,0.55,0.85), vec3(2.2, 1.25, 0.45), uHi)*m.g;
-    vec3 col = ocean + dot*(1. - m.g) + ru + vec3(1.0,0.55,0.2)*m.b*uHi*(0.35 + 0.1*sin(uT*3.));
-    col += vec3(0.25,0.45,0.9)*pow(1. - facing, 4.)*0.5;
+    vUv = uv;
+    vec3 no = normalize(position);
+    vec3 e = normalize(vec3(no.z, 0., -no.x) + vec3(1e-5, 0., 0.));
+    mat3 m = mat3(modelMatrix);
+    vN = normalize(m*no); vE = normalize(m*e); vNo = no;
+    vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz;
+    gl_Position = projectionMatrix*viewMatrix*w;
+  }`;
+
+const earthFS = /* glsl */ `
+  uniform sampler2D tDay, tNight, tBrc, tWater, tRu;
+  uniform vec3 uSun; uniform float uHi, uT, uFade, uCloud;
+  varying vec2 vUv; varying vec3 vN; varying vec3 vE; varying vec3 vNo; varying vec3 vW;
+  const float PI = 3.14159265;
+  void main(){
+    vec3 N = normalize(vN), E = normalize(vE), Nn = normalize(cross(N, E));
+    vec3 V = normalize(cameraPosition - vW), L = normalize(uSun);
+    vec4 brc = texture2D(tBrc, vUv);
+    float water = 1. - smoothstep(0.12, 0.35, brc.g);
+
+    // relief from the bump channel
+    float px = 1. / 4096.;
+    float h = brc.r, hx = texture2D(tBrc, vUv + vec2(px, 0.)).r, hy = texture2D(tBrc, vUv + vec2(0., px)).r;
+    vec3 Nb = normalize(N - 2.2*(1. - water)*((hx - h)*E + (hy - h)*Nn));
+
+    // small waves on the sea for the sun glint
+    vec2 wuv = vUv*vec2(64., 32.);
+    vec3 w1 = texture2D(tWater, wuv + vec2(uT*0.004, uT*0.002)).xyz*2. - 1.;
+    vec3 w2 = texture2D(tWater, wuv*1.7 - vec2(uT*0.003, -uT*0.004)).xyz*2. - 1.;
+    vec2 wn = (w1.xy + w2.xy)*0.07;
+    vec3 Nw = normalize(N + wn.x*E + wn.y*Nn);
+    vec3 Ns = normalize(mix(Nb, Nw, water));
+
+    float mu = dot(N, L);
+    float lit = smoothstep(-0.08, 0.22, mu);
+    // the sunlight reddens near the terminator
+    vec3 sun = mix(vec3(1.0, 0.45, 0.2), vec3(1.0, 0.96, 0.9), smoothstep(0.0, 0.35, mu))*2.3;
+
+    vec3 albedo = texture2D(tDay, vUv).rgb;
+    // the Blue Marble ocean is bright and flat: deepen it towards real ocean colour
+    albedo = mix(albedo, vec3(0.006, 0.016, 0.036) + albedo*vec3(0.03, 0.05, 0.07), water);
+    // cloud shadows
+    vec2 cuv = vec2(vUv.x - uCloud, vUv.y);
+    float cs = texture2D(tBrc, cuv + vec2(L.x, L.y)*0.0015).b;
+    float shade = 1. - 0.45*smoothstep(0.2, 0.9, cs);
+
+    float ndl = max(dot(Nb, L), 0.)*lit;
+    vec3 col = albedo*sun*ndl*shade + albedo*0.006;
+
+    // sea: GGX sun glint + a faint sky reflection
+    vec3 H = normalize(L + V);
+    float nh = max(dot(Ns, H), 0.), nv = max(dot(Ns, V), 1e-3);
+    float a = 0.16, a2 = a*a;
+    float d = nh*nh*(a2 - 1.) + 1.;
+    float D = a2/(PI*d*d);
+    float F = 0.02 + 0.98*pow(1. - max(dot(H, V), 0.), 5.);
+    float G = 0.5/(nv*(1. - a*0.5) + a*0.5);
+    vec3 spec = sun*D*F*G*max(dot(Ns, L), 0.)*shade;
+    float fr = 0.02 + 0.98*pow(1. - nv, 5.);
+    col += water*(spec*4.5 + vec3(0.05, 0.065, 0.08)*fr*lit);
+
+    // city lights on the night side
+    vec3 night = texture2D(tNight, vUv).rgb;
+    col += night*vec3(1.0, 0.78, 0.5)*1.6*(1. - smoothstep(-0.2, 0.05, mu))*shade;
+
+    // Russia: warm wash and a gold border
+    vec4 ru = texture2D(tRu, vUv);
+    col = mix(col, col*vec3(1.2, 1.05, 0.82), ru.r*uHi*0.6);
+    col += vec3(2.4, 1.4, 0.5)*ru.g*uHi*(0.75 + 0.25*sin(uT*3.))*(0.3 + 0.7*lit);
+
     gl_FragColor = vec4(col*uFade, 1.);
+  }`;
+
+const cloudFS = /* glsl */ `
+  uniform sampler2D tBrc; uniform vec3 uSun; uniform float uCloud, uFade;
+  varying vec2 vUv; varying vec3 vN; varying vec3 vE; varying vec3 vNo; varying vec3 vW;
+  void main(){
+    float c = texture2D(tBrc, vec2(vUv.x - uCloud, vUv.y)).b;
+    c = smoothstep(0.28, 1.0, c);
+    vec3 N = normalize(vN), L = normalize(uSun);
+    float mu = dot(N, L);
+    float lit = smoothstep(-0.1, 0.3, mu);
+    vec3 sun = mix(vec3(1.0, 0.5, 0.25), vec3(1.0, 0.97, 0.93), smoothstep(0.0, 0.35, mu))*2.3;
+    vec3 col = vec3(0.5)*sun*(0.2 + 0.8*max(mu, 0.))*lit;
+    gl_FragColor = vec4(col*uFade, c*0.85*uFade);
   }`;
 
 export function latLonToVec(lat, lon, r = 1) {
@@ -111,25 +159,32 @@ export class GlobeAct extends Act {
   constructor(ctx) {
     super(ctx, { label: 'Россия · Москва', beats: 4, transition: 'warp', thumbBeat: 1.6 });
     const s = this.scene;
-    s.background = new THREE.Color(0.006, 0.01, 0.02);
-    this.look = { bloom: 0.4, threshold: 1.3, exposure: 1 };
+    s.background = new THREE.Color(0, 0, 0);
+    this.look = { bloom: 0.45, threshold: 1.4, exposure: 1 };
+    const E = ctx.assets.earth;
+    this.sun = new THREE.Vector3(-0.8, 0.3, 0.48).normalize();
+    const common = { uSun: { value: this.sun }, uFade: { value: 1 }, uCloud: { value: 0 } };
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: globeTextures() }, uHi: { value: 0 }, uT: { value: 0 }, uFade: { value: 1 } },
-      vertexShader: globeVS,
-      fragmentShader: globeFS,
+      uniforms: {
+        ...common,
+        tDay: { value: E.day }, tNight: { value: E.night }, tBrc: { value: E.brc },
+        tWater: { value: ctx.assets.waterNormals }, tRu: { value: russiaTexture() },
+        uHi: { value: 0 }, uT: { value: 0 },
+      },
+      vertexShader: earthVS,
+      fragmentShader: earthFS,
     });
-    this.globe = new THREE.Mesh(new THREE.SphereGeometry(RAD, 128, 64), this.mat);
+    this.globe = new THREE.Mesh(new THREE.SphereGeometry(RAD, 192, 96), this.mat);
     s.add(this.globe);
-    // atmosphere
-    const atm = new THREE.Mesh(
-      new THREE.SphereGeometry(RAD * 1.12, 64, 32),
-      new THREE.ShaderMaterial({
-        vertexShader: 'varying vec3 vN; varying vec3 vW; void main(){ vN = normalize(normalMatrix*normal); vec4 w = modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-        fragmentShader: 'varying vec3 vN; varying vec3 vW; void main(){ float k = pow(max(0., 0.62 - dot(normalize(vN), normalize(cameraPosition - vW))), 3.); gl_FragColor = vec4(vec3(0.3,0.55,1.2)*k*0.9, 1.); }',
-        side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-      }),
-    );
-    s.add(atm);
+    this.cloudMat = new THREE.ShaderMaterial({
+      uniforms: { ...common, tBrc: { value: E.brc } },
+      vertexShader: earthVS,
+      fragmentShader: cloudFS,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.clouds = new THREE.Mesh(new THREE.SphereGeometry(RAD * 1.006, 192, 96), this.cloudMat);
+    this.globe.add(this.clouds);
     // Moscow pin
     this.pin = new THREE.Group();
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.8) }));
@@ -151,7 +206,7 @@ export class GlobeAct extends Act {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xaabbee, size: 0.25 })));
+    s.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0x9aa4b8, size: 0.16, sizeAttenuation: true })));
 
     this.cam.fov = 35;
     this.from = facing(20, -30);
@@ -175,6 +230,7 @@ export class GlobeAct extends Act {
     this.globe.rotation.set(rx, ry, 0);
     this.mat.uniforms.uHi.value = ease.outCubic(seg(bt, 0.8, 1.6));
     this.mat.uniforms.uT.value = bt;
+    this.mat.uniforms.uCloud.value = bt * 0.006;
     const zoom = ease.inCubic(seg(bt, 2.2, 4.0));
     const z = lerp(lerp(15, 12.5, toRu), RAD + 0.35, zoom);
     this.cam.position.set(0, 0, z);

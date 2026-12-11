@@ -27,6 +27,8 @@ HDRIS = {
 MODELS = {
 }
 THREE_MODELS = []
+EARTH = {'earth_day_4096.jpg': 'day.jpg', 'earth_night_4096.jpg': 'night.jpg',
+         'earth_bump_roughness_clouds_4096.jpg': 'brc.jpg'}  # brc: R bump, G roughness, B clouds
 # photographic backplates: a crop of the HDRI's tonemapped 8k panorama (equirect pixels x0, y0, x1, y1).
 # The page reprojects it with the real camera, so it keeps correct perspective and parallax.
 PLATES = {
@@ -61,6 +63,10 @@ def plan():
     for name in THREE_MODELS:
         jobs.append((THREE_URL + name, f'models/three/{name}', None))
     jobs.append((THREE_URL.replace('models/gltf/', 'textures/') + 'waternormals.jpg', 'textures/water/waternormals.jpg', None))
+    # Earth (NASA Blue Marble / Black Marble derivatives shipped with the three.js examples)
+    planets = THREE_URL.replace('models/gltf/', 'textures/planets/')
+    for src, dst in EARTH.items():
+        jobs.append((planets + src, f'textures/earth/{dst}', None))
     return jobs
 
 
