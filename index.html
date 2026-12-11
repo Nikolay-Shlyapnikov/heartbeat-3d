@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Heartbeat · 3D</title>
+    <meta name="description" content="Демо: интерактивный 3D-фильм на Three.js в ритме сердцебиения." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' font-family='Arial Black'%3EG%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:wght@400;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+
+    <div id="cursor"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M3 2l7 19 2.6-7.4L20 11z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round" /></svg><i></i></div>
+
+    <div id="hud">
+      <div class="brand">G</div>
+      <div class="act-label"></div>
+      <button id="sound" type="button">звук вкл</button>
+      <div class="beat">
+        <canvas id="ecg" width="220" height="56"></canvas>
+        <div class="count"><span>Раз</span><span>Два</span><span>Три</span><span>♥</span></div>
+      </div>
+      <div class="progress"></div>
+      <div class="keys">← → сцены · пробел пауза</div>
+    </div>
+    <div id="hint"></div>
+
+    <aside id="params">
+      <h3>Мастер-план «G-Park»</h3>
+      <p class="sub">Москва, юго-запад · демо-данные</p>
+      <dl>
+        <div><dt>Площадь территории</dt><dd><b data-to="48.5" data-dec="1">0</b> га</dd></div>
+        <div><dt>Жилая площадь</dt><dd><b data-to="620000">0</b> м²</dd></div>
+        <div><dt>Корпусов</dt><dd><b data-to="18">0</b></dd></div>
+        <div><dt>Школы и детские сады</dt><dd><b data-to="4">0</b></dd></div>
+        <div><dt>Парк и набережная</dt><dd><b data-to="14">0</b> га</dd></div>
+      </dl>
+    </aside>
+
+    <section id="footer">
+      <div class="deck">
+        <article class="card" data-pos="0">
+          <h4>Реквизиты</h4>
+          <dl>
+            <div><dt>Компания</dt><dd>ООО «Компания G» (пример)</dd></div>
+            <div><dt>ИНН / КПП</dt><dd>0000000000 / 000000000</dd></div>
+            <div><dt>ОГРН</dt><dd>0000000000000</dd></div>
+            <div><dt>Адрес</dt><dd>Москва, ул. Примерная, 1</dd></div>
+            <div><dt>Почта</dt><dd>hello@example.com</dd></div>
+          </dl>
+        </article>
+        <article class="card" data-pos="1">
+          <h4>Позвонить</h4>
+          <a class="phone" href="tel:+74950000000">+7 (495) 000-00-00</a>
+          <div class="dial"><span class="dial-out"></span><button type="button" class="dial-clear" aria-label="стереть">⌫</button></div>
+          <div class="pad">
+            <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+            <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+            <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+            <button type="button">+</button><button type="button">0</button><button type="button">#</button>
+          </div>
+          <a class="call" href="tel:+74950000000">Набрать</a>
+        </article>
+        <article class="card" data-pos="-1">
+          <h4>Напишите нам</h4>
+          <form>
+            <input name="name" placeholder="Ваше имя" autocomplete="off" />
+            <input name="contact" placeholder="Телефон или почта" autocomplete="off" />
+            <textarea name="msg" rows="4" placeholder="Пишите от руки…"></textarea>
+            <button type="submit">Отправить</button>
+            <p class="sent-note"></p>
+          </form>
+        </article>
+      </div>
+      <p class="pause-note">Пауза — уберите курсор, чтобы продолжить</p>
+      <p class="restart">Раз · Два · Три — и всё сначала</p>
+    </section>
+
+    <div id="start">
+      <div class="start-inner">
+        <div class="logo">G</div>
+        <p>Интерактивный 3D-фильм в ритме сердца</p>
+        <button type="button" id="go">Начать</button>
+        <small>лучше со звуком · ← → переключают сцены</small>
+      </div>
+      <div class="loading">Собираю сцены…</div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
