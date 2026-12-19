@@ -30,6 +30,10 @@ export class Portfolio extends Act {
     super(ctx,{label:'Коллекция',beats:Infinity,transition:'fade'});
     this.look = {bloom:.045,threshold:1.4,exposure:1};
     this.images = images;
+    this.minRatio = Math.min(...images.map(image=>image.aspect));
+    this.viewAngles = new T.Vector2();
+    this.turnStart = new T.Vector2();
+    this.viewRotation = new T.Euler(0,0,0,'YXZ');
     this.cam.position.z = 8;
     this.scene.background = new T.Color();
     this.ray = new T.Raycaster();
@@ -216,11 +220,14 @@ export class Portfolio extends Act {
         this.lean=T.MathUtils.damp(this.lean,this.lift,5,delta);
       }
     }
-    // Pull back before flying to another tile so the camera stays outside the shell.
+    // Radial travel is independent of the orbit between photos.
     const target=this.mode===0?this.selected:null;
-    if(this.flight===0) this.destination=target;
-    const approach=target!==null && target===this.destination;
-    this.flight=T.MathUtils.clamp(this.flight+delta*(approach ? .81 : -1.35),0,1);
+    if(target!==null && target!==this.destination) {
+      this.turnStart.copy(this.viewAngles);
+      this.turn=this.flight>0 ? 0 : 1;
+      this.destination=target;
+    }
+    this.flight=T.MathUtils.clamp(this.flight+delta*(target!==null ? .81 : -1.35),0,1);
     if(this.flight===0) this.destination=null;
     const progress=T.MathUtils.smootherstep(this.flight,0,1);
     const k=1-Math.exp(-delta*6);
@@ -329,18 +336,27 @@ export class Portfolio extends Act {
     }
     this.cam.position.set(0,0,8);
     this.cam.quaternion.identity();
-    if(this.destination!==null) {
+    if(this.destination!==null && this.mode===0) {
       const tile=this.cards[this.destination];
-      const ratio=this.images[photoIndex(this.destination,this.images.length)].aspect;
-      const span=Math.min(width*.54,height*.44*ratio,5.25);
+      const span=Math.min(width*.54,height*.44*this.minRatio,5.25);
       const near=8*.56/span;
+      // Use the short longitude arc and keep the horizon level near the poles.
+      const {x,y,z}=tile.position;
+      const yaw=wrap(Math.atan2(x,z)-this.turnStart.x,Math.PI*2);
+      const pitch=-Math.atan2(y,Math.hypot(x,z));
+      const duration=.46+.42*Math.min(1,Math.hypot(yaw,pitch-this.turnStart.y)/Math.PI);
+      this.turn=Math.min(1,this.turn+delta/duration);
+      const t=T.MathUtils.smootherstep(this.turn,0,1);
+      this.viewAngles.set(this.turnStart.x+yaw*t,T.MathUtils.lerp(this.turnStart.y,pitch,t));
+      this.viewRotation.set(this.viewAngles.y,this.viewAngles.x,0);
+      this.q.setFromEuler(this.viewRotation);
       // Travel on an arc outside the shell. Aim ahead of the camera so the
       // selected print moves into the centre as the camera passes its neighbours.
       const orbit=T.MathUtils.smoothstep(progress,0,.94);
-      this.cam.quaternion.slerp(tile.quaternion,orbit);
+      this.cam.quaternion.slerp(this.q,orbit);
       const distance=T.MathUtils.lerp(8,2.05+near,1-(1-progress)**1.55);
       this.cam.position.set(0,0,distance).applyQuaternion(this.cam.quaternion);
-      this.aim.copy(tile.position).multiplyScalar(T.MathUtils.smoothstep(progress,0,.68));
+      this.aim.set(0,0,2.05*T.MathUtils.smoothstep(progress,0,.68)).applyQuaternion(this.q);
       this.cam.lookAt(this.aim);
     }
     this.cam.updateMatrixWorld();
