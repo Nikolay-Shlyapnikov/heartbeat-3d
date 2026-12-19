@@ -130,6 +130,10 @@ button { font: inherit; color: inherit; }
 #collection .viewer span { font:12px monospace }
 #collection:not(.viewing) .viewer,#collection.viewing :is(.layouts,.guide) { display:none }
 #collection .restart { position:absolute; bottom:5%;left:18px }
+#collection .credits { position:absolute; right:28px; bottom:calc(5% + 12px); pointer-events:auto; color:inherit; text-underline-offset:4px }
+@media(max-width:650px){
+  #collection .credits { bottom:12px;right:14px;font-size:10px }
+}
 #collection .guide { position:absolute; top:36px; left:50%; transform:translateX(-50%); opacity:.75; white-space:nowrap }
 @media(max-width:650px){
   #collection .guide {top:14%}
