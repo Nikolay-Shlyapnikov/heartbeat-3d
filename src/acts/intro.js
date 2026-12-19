@@ -1,27 +1,36 @@
 // Title: a concrete letter G with rebar, windows and planted greenery grows on three heartbeats,
-// turns around on the fourth and its back side melts into a sphere of images.
+// then turns edge-on as the portfolio takes over.
 import * as THREE from 'three';
 import { Act } from '../core/act.js';
 import { clamp, ease, inPoly, lerp, rng, seg } from '../core/util.js';
-import { makeBackplate } from '../world/backplate.js';
+import { roofGarden } from '../world/roofGarden.js';
 import { mossShells, weatherConcrete } from '../world/moss.js';
 import { makeRebars } from '../world/rebar.js';
 
-const PLATE_YAW = 1.5; // aligns the panorama crop with the camera's forward direction
-import { GallerySphere } from './gallery.js';
 
-const R = 2, r = 1.22, A0 = THREE.MathUtils.degToRad(48), BAR = 0.62, DEPTH = 1.1, BEV = 0.06;
+const R = 2, r = 1.22, A0 = THREE.MathUtils.degToRad(48), BAR = 0.62, DEPTH = 1.1, BEV = 0.038;
 
 export function gShape() {
   const s = new THREE.Shape();
   s.moveTo(R * Math.cos(A0), R * Math.sin(A0));
   s.absarc(0, 0, R, A0, Math.PI * 2, false);
   const bx = Math.sqrt(R * R - BAR * BAR);
+  // Broken casting edges, cut into the silhouette before extrusion.
+  s.lineTo(1.967, .115);
+  s.lineTo(1.898, .158);
+  s.lineTo(1.927, .215);
+  s.lineTo(1.951, .236);
+  s.lineTo(1.929, .376);
+  s.lineTo(1.851, .443);
+  s.lineTo(1.899, .491);
   s.lineTo(bx, BAR);
   s.lineTo(0.12, BAR);
   s.lineTo(0.12, 0);
   s.lineTo(r, 0);
   s.absarc(0, 0, r, Math.PI * 2, A0, true);
+  for (const [radius, chip] of [[1.32,.014],[1.39,.082],[1.46,.035],[1.56,.051],[1.63,.012],[1.73,.019],[1.82,.094],[1.91,.029]]) {
+    s.lineTo(radius * Math.cos(A0) - chip * Math.sin(A0), radius * Math.sin(A0) + chip * Math.cos(A0));
+  }
   s.lineTo(R * Math.cos(A0), R * Math.sin(A0));
   return s;
 }
@@ -36,24 +45,7 @@ export function buildG(assets) {
   const c = geo.boundingBox.getCenter(new THREE.Vector3());
   geo.translate(-c.x, -c.y, -c.z);
 
-  // back side of the G is a sphere: morph every vertex onto it
-  const pos = geo.attributes.position;
-  const target = new Float32Array(pos.count * 3);
-  const nTarget = new Float32Array(pos.count * 3);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    v.z *= 0.6;
-    v.normalize();
-    nTarget.set([v.x, v.y, v.z], i * 3);
-    v.multiplyScalar(1.88);
-    target.set([v.x, v.y, v.z], i * 3);
-  }
-  geo.morphAttributes.position = [new THREE.Float32BufferAttribute(target, 3)];
-  geo.morphAttributes.normal = [new THREE.Float32BufferAttribute(nTarget, 3)];
-
-  // real concrete (Poly Haven CC0); clearcoat is animated when the G melts into a polished sphere
-  const mat = assets.pbr('concrete_wall_008', { repeat: [0.3, 0.3], color: 0x9a9893, physical: true, normalScale: 1.4, clearcoat: 0, clearcoatRoughness: 0.08 });
+  const mat = assets.pbr('concrete_wall_008', { repeat: [0.49, 0.49], color: new THREE.Color(.86, .82, .74), physical: true, normalScale: 1.4, clearcoat: 0, clearcoatRoughness: 0.08 });
   geo.setAttribute('uv1', geo.attributes.uv);
   // shared fields for the moss and the weathering of the concrete (see world/moss.js)
   const ww = 0.13, wh = 0.19, gap = 0.27, gapY = 0.34, margin = 0.1;
@@ -80,9 +72,24 @@ export function buildG(assets) {
 
   // --- windows on the front face, laid out like floors of a building ----------------------
   const winGeo = new THREE.BoxGeometry(1, 1, 1);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0d1418, roughness: 0.05, metalness: 0.2, clearcoat: 1, envMapIntensity: 1.6 });
-  const lit = new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffb36b, emissiveIntensity: 2.2, roughness: 0.4 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x8d8a86, roughness: 0.35, metalness: 0.9 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x253438, roughness: 0.05, metalness: 0.2, clearcoat: 1, envMapIntensity: 1.6 });
+  const lit = new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffad59, emissiveIntensity: 1.65, roughness: 0.4 });
+  // Vary the curtains and falloff inside the rooms independently of glass reflections.
+  lit.onBeforeCompile = shader => {
+    const varying = 'varying vec3 roomUV;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      roomUV = vec3(uv, fract(float(gl_InstanceID) * .618));
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+      #include <emissivemap_fragment>
+      float curtain = smoothstep(.15,.23,abs(roomUV.x - .3 - roomUV.z * .42));
+      float folds = .42 + .17 * cos(roomUV.x * 36. + roomUV.z * 11.);
+      float pool = max(.08,1. - length((roomUV.xy - vec2(.5,.71))*vec2(.95,1.25)));
+      totalEmissiveRadiance *= mix(1.,folds,curtain) * pool * (1. + roomUV.z);
+    `);
+  };
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x473d30, roughness: 0.35, metalness: 0.9 });
   const wins = [];
   for (let y = -R; y <= R; y += gapY) {
     for (let x = -R; x <= R; x += gap) {
@@ -100,9 +107,10 @@ export function buildG(assets) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   const glassIM = new THREE.InstancedMesh(winGeo, glass, wins.length);
   const litIM = new THREE.InstancedMesh(winGeo, lit, wins.length);
-  const frameIM = new THREE.InstancedMesh(winGeo, frameMat, wins.length);
-  let gi = 0, li = 0;
-  wins.forEach((w, i) => {
+  const frameIM = new THREE.InstancedMesh(winGeo, frameMat, wins.length * 7);
+  let fi = 0, gi = 0, li = 0;
+  const variation = rng(94);
+  wins.forEach((w) => {
     const basis = new THREE.Matrix4();
     if (w.side) {
       const t = new THREE.Vector3(-w.n.y, w.n.x, 0);
@@ -111,13 +119,27 @@ export function buildG(assets) {
       basis.makeRotationY(Math.PI);
     }
     q.setFromRotationMatrix(basis);
-    sc.set(w.w, w.h, 0.03);
+    sc.set(w.w, w.h, 0.009);
     m4.compose(w.p, q, sc);
-    if (rand() < 0.1) litIM.setMatrixAt(li++, m4); else glassIM.setMatrixAt(gi++, m4);
-    sc.set(w.w + 0.045, w.h + 0.045, 0.018);
-    m4.compose(w.p, q, sc);
-    frameIM.setMatrixAt(i, m4);
+    const pane = rand() < .22 ? litIM : glassIM;
+    const index = pane === litIM ? li++ : gi++;
+    pane.setMatrixAt(index, m4);
+    pane.setColorAt(index, new THREE.Color().setScalar(.35 + variation() * 1.3));
+    const rail = (x,y,z,width,height,depth) => {
+      const offset = new THREE.Vector3(x,y,z).applyQuaternion(q).add(w.p);
+      frameIM.setMatrixAt(fi++, m4.compose(offset,q,sc.set(width,height,depth)));
+    };
+    for (const sign of [-1,1]) {
+      rail(sign*(w.w+.014)/2,0,.009,.014,w.h+.026,.041);
+      rail(0,sign*(w.h+.014)/2,.009,w.w,.014,.041);
+    }
+    rail(-w.w*.13,0,.01,.007,w.h,.016);
+    rail(0,w.h*.22,.01,w.w,.007,.016);
+    rail(0,-w.h/2-.016,.004,w.w+.047,.012,.047);
   });
+  for (const part of [frameIM,glassIM,litIM]) part.receiveShadow = true;
+  frameIM.castShadow = true;
+  deco.add(roofGarden(c,R,r,BAR,DEPTH));
   glassIM.count = gi;
   litIM.count = li;
   deco.add(frameIM, glassIM, litIM);
@@ -126,8 +148,9 @@ export function buildG(assets) {
   const rebarMat = assets.pbr('rusty_metal_02', { repeat: [3, 0.25], color: 0xffffff, normalScale: 0.6 });
   rebarMat.vertexColors = true;
   rebarMat.map = null;          // the texture's pink-violet cast fights the forest grade: rust comes from vertex colour
-  rebarMat.metalness = 0.35;
-  rebarMat.roughness = 0.8;
+  rebarMat.metalness = 0.58;
+  rebarMat.roughness = 0.54;
+  rebarMat.envMapIntensity = 1.65;
   const endDir = new THREE.Vector3(Math.sin(A0), -Math.cos(A0), 0); // normal of the arc's start face
   const radial = new THREE.Vector3(Math.cos(A0), Math.sin(A0), 0);
   const jitter = () => new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.22);
@@ -145,7 +168,10 @@ export function buildG(assets) {
   [[0.25, 0.18, 0.36, 0.7, new THREE.Vector3(0, -1, 0.3)], [0.25, 0.82, 0.22, 0], [0.75, 0.5, 0.3, 0]].forEach(([yf, zf, l, bend, bendDir]) => {
     bars.push({ p: toLocal(barX, lerp(0.08, BAR - 0.08, yf), lerp(0.12, DEPTH - 0.12, zf)), d: new THREE.Vector3(1, 0, 0).add(jitter()), l, bend, bendDir: bendDir?.normalize(), bendAt: 0.5, r: 0.018 + rand() * 0.004 });
   });
-  bars.forEach((b) => (b.l *= 1.35)); // long enough to read in the wide shot
+  for (const b of bars) {
+    b.l *= 1.35;
+    b.r *= 1.48;
+  }
   deco.add(makeRebars(bars, rebarMat));
 
   bars.forEach((b, i) => fieldU.uRust.value[i].copy(b.p).addScaledVector(b.d.clone().normalize(), BEV)); // on the (bevelled) face
@@ -159,27 +185,49 @@ export function buildG(assets) {
 
 export class IntroAct extends Act {
   constructor(ctx) {
-    super(ctx, { label: 'Титул', beats: 9, transition: 'dissolve', thumbBeat: 3 });
+    super(ctx, { label: 'Титул', beats: 5, transition: 'dissolve', thumbBeat: 3 });
     const s = this.scene;
     const A = ctx.assets;
     this.look = { bloom: 0.3, threshold: 1.6, exposure: 1.0 };
-    // photographic forest (Poly Haven "Mossy Forest", CC0): the backplate and the lighting come
-    // from the same panorama, so the mossy concrete sits in it like the trunk on the LV site
-    this.yaw = PLATE_YAW;
-    this.plate = makeBackplate(A.plates.mossy_forest, { box: [2300, 1100, 5900, 3300], yaw: this.yaw, pitch: -0.28, blur: 2.2, gain: 1.0, sat: 0.85 });
-    s.add(this.plate);
-    s.background = null;
-    A.sky(s, 'mossy_forest', { background: false, intensity: 1.0, rotation: this.yaw });
-    // soft sun through the canopy (upper left in the photo) for shape and a contact of light on the moss
-    const sun = new THREE.DirectionalLight(0xfff1d6, 1.25);
-    sun.position.set(-6, 9, 5);
+    // Neutral cyclorama with a broad pool of light and a soft floating shadow.
+    A.sky(s, 'mossy_forest', { background: false, intensity: .68, rotation: 1.5 });
+    const studio = new THREE.ShaderMaterial({
+      depthWrite: false,
+      uniforms: { aspect: { value: 1 }, size: { value: 1 } },
+      vertexShader: `
+        varying vec2 coord;
+        void main() {
+          coord = position.xy * .5;
+          gl_Position = vec4(position.xy, .99999, 1.);
+        }`,
+      fragmentShader: `
+        varying vec2 coord;
+        uniform float aspect, size;
+        void main() {
+          vec2 uv = coord * vec2(aspect,1.);
+          vec2 d = uv + vec2(.23,-.19);
+          float light = .12 + .59 * exp(-1.85 * dot(d,d)) + .07 * coord.y;
+          vec2 p = (uv - vec2(.035,-.372 * min(1.,aspect))) / vec2(.26,.029) / min(1.,aspect);
+          float shadow = exp(-dot(p,p)) * .39 + exp(-dot(p,p)*.25) * .17;
+          gl_FragColor = vec4(vec3(1.,.98,.91)*light*(1.-shadow*size),1.);
+        }`,
+    });
+    this.studio = studio.uniforms;
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2,2), studio);
+    backdrop.frustumCulled = false;
+    s.add(backdrop);
+    const rim = new THREE.DirectionalLight(0xffedc4, 3.2);
+    rim.position.set(3,4,-5);
+    s.add(rim);
+    const sun = new THREE.DirectionalLight(0xfff0d9, 3.6);
+    sun.position.set(-7, 8, 4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.left = sun.shadow.camera.bottom = -4;
     sun.shadow.camera.right = sun.shadow.camera.top = 4;
-    sun.shadow.bias = -0.0003;
-    sun.shadow.normalBias = 0.02;
-    sun.shadow.radius = 4;
+    sun.shadow.bias = -0.000055;
+    sun.shadow.normalBias = 0.005;
+    sun.shadow.radius = 2;
     s.add(sun, sun.target);
     this.pointer = new THREE.Vector2();
     this.look2 = new THREE.Vector2();
@@ -199,50 +247,25 @@ export class IntroAct extends Act {
     this.cam.lookAt(0, 0, 0);
   }
 
-  setThumbs(thumbs) {
-    this.gallery = new GallerySphere(thumbs, 2.02);
-    this.holder.add(this.gallery.group);
-  }
-
   onBeat(i) {
-    if (i === 5) this.ctx.sound.chime();
+    if (i === 4) this.ctx.sound.chime();
   }
 
   update(dt, bt) {
-    // 0: appear, 1..3: grow on each beat, 4: turn around & melt into a sphere
-    const grow = [0.62, 0.8, 0.98, 1.16];
+    // 0: appear, 1..3: grow on each beat, 4: turn into the portfolio
+    const grow = [0.65, 0.81, 0.96, 1.1];
     const b = Math.min(3, Math.floor(bt));
-    const f = ease.outElastic(clamp((bt - Math.floor(bt)) * 1.6));
+    const f = ease.outCubic(clamp((bt - Math.floor(bt)) * 1.6));
     let scale = bt < 1 ? lerp(0.35, grow[0], ease.outBack(clamp(bt * 1.4))) : lerp(grow[Math.max(0, b - 1)], grow[b], b === 0 ? 1 : f);
     if (bt >= 4) scale = grow[3];
-    this.holder.scale.setScalar(scale);
+    const fit = Math.max(1, 1.35 / Math.max(1, this.cam.aspect));
+    const turn = ease.inOutCubic(seg(bt, 4, 4.85));
+    this.holder.scale.setScalar(scale * fit * (1 - .35 * turn));
+    this.studio.aspect.value = this.cam.aspect;
+    this.studio.size.value = scale ** 2 * (1 - turn);
+    this.g.group.rotation.y = lerp(-.49 + .075 * bt, Math.PI / 2, turn);
+    this.g.group.rotation.x = (.19 - .027 * bt) * (1 - turn);
 
-    const turn = ease.inOutCubic(seg(bt, 4, 4.9));
-    const melt = ease.inOutCubic(seg(bt, 4.15, 4.95));
-    const spin = Math.max(0, bt - 4.9) * 0.55;
-    this.g.group.rotation.y = turn * Math.PI + Math.sin(bt * 0.9) * 0.12 * (1 - turn);
-    this.g.group.rotation.x = Math.sin(bt * 0.7) * 0.05 * (1 - turn);
-    this.g.body.morphTargetInfluences[0] = melt;
-    this.g.deco.scale.setScalar(Math.max(0.001, 1 - melt * 1.2));
-    this.g.deco.visible = melt < 0.83;
-    this.g.moss.userData.uniforms.uGrow.value = 1 - clamp(melt * 6);
-    this.g.moss.visible = melt < 0.17;
-    this.g.body.material.userData.weather.uClean.value = melt;
-
-    // sphere phase: panels grow out of the core, rows slide on beats 6 and 7
-    const reveal = ease.outCubic(seg(bt, 4.8, 5.6));
-    const shift = ease.inOutCubic(seg(bt, 6, 6.6)) + ease.inOutCubic(seg(bt, 7, 7.6));
-    if (this.gallery) this.gallery.set(spin + turn * Math.PI, shift, reveal);
-    const mat = this.g.body.material;
-    mat.color.setScalar(1 - melt * 0.82);
-    mat.roughness = 1 - melt * 0.7;
-    mat.clearcoat = melt;
-    mat.normalScale.setScalar(1.4 - melt * 1.1);
-    mat.envMapIntensity = 1 + melt * 1.5;
-
-    // colour of the room deepens as the sphere appears; then the camera dives into a panel
-    
-    const dive = ease.inCubic(seg(bt, 8, 9));
     // spring: stiffness k, damping c (slightly under-damped)
     // real time, not film time: the letter keeps following the pointer when the film is paused
     const now = performance.now();
@@ -254,15 +277,15 @@ export class IntroAct extends Act {
     this.tiltV.x += ((target.x - this.tilt.x) * k - this.tiltV.x * c) * h;
     this.tiltV.y += ((target.y - this.tilt.y) * k - this.tiltV.y * c) * h;
     this.tilt.addScaledVector(this.tiltV, h);
-    const hold = 1 - dive;
+    const hold = 1 - turn;
     this.holder.rotation.set(
       (this.tilt.y * 0.32 + Math.sin(this.time * 0.9) * 0.025) * hold,
-      (this.tilt.x * 0.5 + Math.sin(this.time * 0.6) * 0.035) * hold,
+      (this.tilt.x * 0.33 + Math.sin(this.time * 0.6) * 0.035) * hold,
       (-this.tilt.x * 0.06 - this.tiltV.x * 0.02) * hold,
     );
     this.holder.position.y = Math.sin(this.time * 1.1) * 0.06 * hold; // gentle floating
     this.look2.lerp(this.pointer, 1 - Math.exp(-h * 3));
-    this.cam.position.set(this.look2.x * 0.5, 0.2 - dive * 0.2 - this.look2.y * 0.3, 10 - dive * 6.5);
+    this.cam.position.set(this.look2.x * 0.5, 0.2 - this.look2.y * 0.3, 10);
     this.cam.lookAt(0, 0, 0);
   }
 }

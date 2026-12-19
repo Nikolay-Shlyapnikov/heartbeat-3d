@@ -6,9 +6,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const BASE = `${import.meta.env.BASE_URL}media/`;
 
-const TEXTURES = ['rusty_metal_02', 'marble_01', 'concrete_wall_008', 'concrete_floor_02', 'leafy_grass'];
-const PLATES = ['mossy_forest', 'zwinger_night', 'eilenriede_park'];
-const HDRIS = ['mossy_forest', 'zwinger_night', 'eilenriede_park'];
+const TEXTURES = ['rusty_metal_02', 'concrete_wall_008'];
+const PLATES = [];
+const HDRIS = ['mossy_forest'];
 const MODELS = {};
 
 export class Assets {

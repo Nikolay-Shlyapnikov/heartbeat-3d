@@ -4,21 +4,11 @@ import { Assets } from './core/assets.js';
 import { Sound } from './core/audio.js';
 import { Compositor } from './core/compositor.js';
 import { Director } from './core/director.js';
-import { roomEnv } from './core/env.js';
-import { FooterAct } from './acts/footer.js';
-import { GlobeAct } from './acts/globe.js';
-import { HubAct } from './acts/hub.js';
 import { IntroAct } from './acts/intro.js';
-import { CathedralDetailAct, CathedralWideAct } from './acts/cathedral.js';
-import { MapAct } from './acts/map.js';
-import { PaperAct } from './acts/paper.js';
-import { ParametricAct } from './acts/parametric.js';
-import { Callouts } from './ui/callouts.js';
-import { FakeCursor, Footer, Hud, Params } from './ui/ui.js';
+import { Portfolio, pictures } from './acts/portfolio.js';
+import { Hud } from './ui/ui.js';
 
 const params = new URLSearchParams(location.search);
-// order of the film: 0 title, 1–2 cathedral, 3 parametric, 4 sphere, 5 globe, 6 map, 7 paper, 8 footer
-const HUB = 4, MAP = 6;
 const canvas = document.getElementById('gl');
 const startEl = document.getElementById('start');
 const loadingEl = startEl.querySelector('.loading');
@@ -36,8 +26,6 @@ const ctx = {
   canvas,
   beatDur: 60 / THREE.MathUtils.clamp(+params.get('bpm') || 60, 30, 140),
   sound: new Sound(),
-  cursor: new FakeCursor(),
-  params: new Params(),
   thumb: false,
   width: window.innerWidth,
   height: window.innerHeight,
@@ -45,57 +33,16 @@ const ctx = {
     return this.width / this.height;
   },
 };
-ctx.envRoom = roomEnv(renderer);
-
-async function build() {
-  ctx.assets = await new Assets(renderer).load((f) => {
-    loadingEl.textContent = `Загружаю материалы… ${Math.round(f * 100)}%`;
-  });
-  const steps = [
-    ['Буква G', () => new IntroAct(ctx)],
-    ['Собор', () => new CathedralDetailAct(ctx)],
-    ['Площадь', () => new CathedralWideAct(ctx)],
-    ['Параметрика', () => new ParametricAct(ctx)],
-    ['Сфера', () => new HubAct(ctx)],
-    ['Глобус', () => new GlobeAct(ctx)],
-    ['Карта', () => new MapAct(ctx)],
-  ];
-  const acts = [];
-  for (const [name, make] of steps) {
-    loadingEl.textContent = `Собираю сцены… ${name}`;
-    await frame();
-    const t0 = performance.now();
-    acts.push(make());
-    console.debug(`[build] ${name}: ${(performance.now() - t0).toFixed(0)} ms`);
-  }
-  acts.push(new PaperAct(ctx, acts[MAP]));
-  acts.push(new FooterAct(ctx));
-  return acts;
-}
-
-/** Renders each image once into a small texture: these become the panels of the sphere. */
-function makeThumbs(acts, list) {
-  ctx.thumb = true;
-  const thumbs = [];
-  for (const i of list) {
-    const act = acts[i];
-    const rt = new THREE.WebGLRenderTarget(512, 384, { type: THREE.HalfFloatType, samples: 4 });
-    act.resize(512 / 384);
-    act.start();
-    act.update(0, act.thumbBeat);
-    renderer.setRenderTarget(rt);
-    renderer.render(act.scene, act.camera);
-    act.end();
-    thumbs.push({ texture: rt.texture, act: i });
-  }
-  renderer.setRenderTarget(null);
-  for (const a of acts) a.resize(ctx.aspect);
-  ctx.thumb = false;
-  return thumbs;
-}
 
 async function main() {
-  const acts = await build();
+  const [images] = await Promise.all([
+    pictures(),
+    new Assets(renderer).load(f => {
+      loadingEl.textContent = `Загружаю материалы… ${Math.round(f*100)}%`;
+    }).then(assets => { ctx.assets = assets; }),
+  ]);
+  const intro = new IntroAct(ctx);
+  const acts = [intro, new Portfolio(ctx, images)];
   loadingEl.textContent = 'Компилирую шейдеры…';
   await frame();
   const comp = new Compositor(renderer);
@@ -103,17 +50,7 @@ async function main() {
   ctx.director = director;
   if (import.meta.env.DEV) window.__hb = { ctx, director, acts };
   const hud = new Hud(director, ctx);
-  ctx.callouts = new Callouts();
-  ctx.hint = (t) => hud.hint(t);
-  ctx.footer = new Footer(director);
-  ctx.replay = (i) => director.jump(i, { replayEnd: i === 1 ? 2 : i, hub: HUB });
-
-
-  const tThumb = performance.now();
-  const thumbs = makeThumbs(acts, [2, 3, HUB + 1]); // cathedral, parametric, planet
-  thumbs[0].act = 1; // the cathedral panel replays the close-up and the wide shot
-  acts[0].setThumbs(thumbs);
-  acts[HUB].setThumbs(thumbs);
+  ctx.hint = t => hud.hint(t);
   // warm up every program (incl. shadows) so the film doesn't stutter on first appearance
   ctx.thumb = true;
   for (const a of acts) {
@@ -123,7 +60,6 @@ async function main() {
     a.end();
   }
   ctx.thumb = false;
-  console.debug(`[build] thumbnails + shader warm-up: ${(performance.now() - tThumb).toFixed(0)} ms`);
 
   const resize = () => {
     ctx.width = window.innerWidth;
@@ -151,7 +87,8 @@ async function main() {
   });
   canvas.addEventListener('click', (e) => pointer('click', e));
   window.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('button') && e.key === ' ') return;
+    if (director.cur.key?.(e.key)) return;
     const i = acts.indexOf(director.trans ? director.trans.act : director.cur);
     if (e.key === 'ArrowRight') director.jump((i + 1) % acts.length);
     if (e.key === 'ArrowLeft') director.jump((i - 1 + acts.length) % acts.length);
@@ -162,7 +99,7 @@ async function main() {
     }
   });
 
-  const startAt = THREE.MathUtils.clamp(+params.get('act') || 0, 0, acts.length - 1);
+  const startAt = Number(params.get('act')) === 1 ? 1 : 0;
   let last = performance.now(), elapsed = 0;
   let running = false;
   const loop = (now = performance.now()) => {
@@ -170,7 +107,7 @@ async function main() {
     last = now;
     elapsed += dt;
     if (running) director.update(dt);
-    ctx.callouts.sweep();
+
     director.render(elapsed);
     hud.draw();
     requestAnimationFrame(loop);
@@ -179,12 +116,13 @@ async function main() {
   startEl.classList.add('ready');
   const go = () => {
     ctx.sound.init();
+    startEl.inert = true;
     startEl.classList.add('gone');
     director.begin(startAt);
     running = true;
     // debug: ?act=N&beat=B fast-forwards the act to beat B and pauses there
     if (params.has('beat')) {
-      const target = +params.get('beat');
+      const target = THREE.MathUtils.clamp(+params.get("beat") || 0, 0, 16);
       ctx.sound.setMuted(true);
       while (director.curBeat + (director.frac || 0) < target && director.cur === acts[startAt]) director.update(1 / 60);
       director.userPause = true;

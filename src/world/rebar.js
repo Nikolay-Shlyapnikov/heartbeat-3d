@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-function ribbedTube(curve, { radius = 0.02, pitch = 0.034, radial = 14, seed = 0 } = {}) {
+function ribbedTube(curve, { radius = 0.02, pitch = 0.061, radial = 24, seed = 0 } = {}) {
   const len = curve.getLength();
-  const rings = Math.max(24, Math.ceil(len / pitch) * 6);
+  const rings = Math.max(24, Math.ceil(len / pitch) * 12);
   const frames = curve.computeFrenetFrames(rings, false);
   const pos = [], nrm = [], uv = [], col = [], idx = [];
   const P = new THREE.Vector3(), N = new THREE.Vector3(), tmp = new THREE.Vector3();
-  const rustA = new THREE.Color(0x2e231c), rustB = new THREE.Color(0x7c4322), scale = new THREE.Color(0x4a4440), c = new THREE.Color();
+  const rustA = new THREE.Color(0x473630), rustB = new THREE.Color(0xb65b29), scale = new THREE.Color(0x777470), c = new THREE.Color();
   const hash = (x) => {
     const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453;
     return s - Math.floor(s);
@@ -26,8 +26,8 @@ function ribbedTube(curve, { radius = 0.02, pitch = 0.034, radial = 14, seed = 0
       const side = th < Math.PI ? 1 : -1;
       const ph = s / pitch + side * (th / (Math.PI * 2)) * 0.9;
       const f = ph - Math.floor(ph);
-      const crescent = Math.exp(-(((f - 0.5) / 0.085) ** 2)) * Math.sqrt(Math.abs(Math.sin(th)));
-      const r = radius * (1 + 0.15 * crescent + 0.12 * longRib) * (i === rings ? 0.0001 : 1);
+      const crescent = Math.exp(-(((f - 0.5) / 0.13) ** 2)) * Math.sqrt(Math.abs(Math.sin(th)));
+      const r = radius * (1 + 0.22 * crescent + 0.13 * longRib) * (i === rings ? .91 : 1);
       N.copy(frames.normals[i]).multiplyScalar(Math.cos(th)).addScaledVector(frames.binormals[i], Math.sin(th));
       tmp.copy(P).addScaledVector(N, r);
       pos.push(tmp.x, tmp.y, tmp.z);
@@ -38,6 +38,7 @@ function ribbedTube(curve, { radius = 0.02, pitch = 0.034, radial = 14, seed = 0
       const patch = hash(Math.floor(s / 0.05) * 1.7 + Math.floor(j / 4) * 9.1);
       c.copy(rustA).lerp(rustB, Math.min(1, t * 0.6 + 0.3 * patch + 0.25 * crescent));
       if (patch < 0.25) c.lerp(scale, 0.6);
+      c.lerp(scale, .85 * Math.max(crescent,longRib));
       col.push(c.r, c.g, c.b);
     }
   }
@@ -45,27 +46,37 @@ function ribbedTube(curve, { radius = 0.02, pitch = 0.034, radial = 14, seed = 0
   for (let i = 0; i < rings; i++) {
     for (let j = 0; j < radial; j++) {
       const a = i * row + j, b = a + row;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
-  // flat cut at the tip: the last ring collapses to the centre, give it the tangent as normal
+  // Duplicate the rim so the sawn face has a hard edge.
   const T = frames.tangents[rings];
-  for (let j = 0; j <= radial; j++) nrm.splice((rings * row + j) * 3, 3, T.x, T.y, T.z);
+  const center = pos.length / 3;
+  for (let j = -1; j <= radial; j++) {
+    const offset = (rings * row + j) * 3;
+    if (j < 0) pos.push(P.x,P.y,P.z);
+    else pos.push(pos[offset],pos[offset+1],pos[offset+2]);
+    nrm.push(T.x,T.y,T.z);
+    const a = j * Math.PI * 2 / radial;
+    const r = j < 0 ? 0 : .12;
+    uv.push(.5+r*Math.cos(a),.5+r*Math.sin(a));
+    col.push(.42,.37,.31);
+    if (j >= 0 && j < radial) idx.push(center,center+j+1,center+j+2);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
-  // ribs need real normals; keep the analytic ones on the seam to avoid a crease
-  const analytic = g.attributes.normal.array.slice();
+  // Smooth the UV seam while retaining the rib relief.
   g.computeVertexNormals();
   const n = g.attributes.normal.array;
   for (let i = 0; i <= rings; i++) {
     const a = i * row * 3, b = (i * row + radial) * 3;
     for (let k = 0; k < 3; k++) n[a + k] = n[b + k] = (n[a + k] + n[b + k]) / 2;
   }
-  for (let j = 0; j <= radial; j++) for (let k = 0; k < 3; k++) n[(rings * row + j) * 3 + k] = analytic[(rings * row + j) * 3 + k];
+  g.normalizeNormals();
   return g;
 }
 

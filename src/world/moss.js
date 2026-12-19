@@ -73,6 +73,31 @@ float mossRaw(vec3 p, vec3 n) {
 }
 `;
 
+// Signed cross-section of a tapered fracture, with a chipped light-facing lip.
+const fractures = /* glsl */ `
+float splitFace(vec2 p, vec2 origin, vec2 end, float width) {
+  vec2 axis = end - origin;
+  float t = dot(p-origin,axis) / dot(axis,axis);
+  vec2 lateral = vec2(-axis.y,axis.x) / length(axis);
+  float d = dot(p-origin,lateral);
+  float aa = max(.001, fwidth(d)*.55);
+  if (t < 0. || t > 1. || abs(d) > .11) return 1.;
+  float seed = origin.x*31. + end.y*17.;
+  float jag = 0.;
+  for (int i=0; i<4; i++) {
+    float u = t * 7. * exp2(float(i));
+    float a = mh31(vec3(floor(u),seed,float(i)));
+    float b = mh31(vec3(floor(u)+1.,seed,float(i)));
+    jag += (mix(a,b,fract(u))-.5)*.11/exp2(float(i));
+  }
+  d += jag * min(1.,t*12.) * min(1.,(1.-t)*9.) * min(1.,length(axis)*2.);
+  float w = width * (1.-.94*t);
+  float core = 1.-smoothstep(w-aa,w+aa,abs(d));
+  float lip = 1.-smoothstep(0.,w+aa,abs(d-w*1.55));
+  return 1. + min(1.,w/aa)*(.48*lip-.91*core);
+}
+`;
+
 /** Weathers a concrete material: green stain and damp halo around the moss, rain streaks, mottling. */
 export function weatherConcrete(mat, uniforms) {
   mat.userData.weather = uniforms;
@@ -89,6 +114,7 @@ export function weatherConcrete(mat, uniforms) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMP = position; vMN = normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMP; varying vec3 vMN;\nuniform float uClean;\nuniform vec3 uRust[RUST_N];\n${MOSS_GLSL}`)
+      .replace('void main() {', fractures + '\nvoid main() {')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         {
           vec3 n = normalize(vMN);
@@ -123,8 +149,10 @@ export function weatherConcrete(mat, uniforms) {
           float runs = smoothstep(0.35, 0.85, mnoise(vec3(vMP.x * 34., vMP.y * 1.2, vMP.z * 34.)));
           c = mix(c, c * vec3(0.55, 0.6, 0.45), above * runs * (1. - stain) * step(0.5, abs(n.z) + step(n.y, 0.5) * 0.6));
           // rust bleeding from the rebar: a halo at the exit point and drips running down the face
+          float nearestBar = 10.;
           for (int i = 0; i < RUST_N; i++) {
             vec3 d = vMP - uRust[i];
+            nearestBar = min(nearestBar,length(d));
             float below = -d.y;
             float h = length(d.xz);
             float wdt = 0.014 + 0.05 * max(below, 0.);
@@ -134,6 +162,20 @@ export function weatherConcrete(mat, uniforms) {
             float rust = clamp(halo * 1.3 + drip * (0.35 + 0.8 * br), 0., 1.);
             c = mix(c, c * vec3(0.78, 0.43, 0.22), rust * 0.8);
           }
+          float damage = nearestBar + .105*(mnoise(vMP*39.)-.5);
+          float spall = 1.-smoothstep(.068,.095,damage);
+          float stone = mh31(floor(vMP*110.));
+          c *= mix(1.,(.29 + stone*.87)*smoothstep(.017,.056,damage),spall);
+          c *= 1.+.45*spall*smoothstep(.058,.088,damage);
+          float cracks = splitFace(sc.xy,vec2(1.98,.42),vec2(1.52,.23),.014);
+          cracks *= splitFace(sc.xy,vec2(1.52,.23),vec2(1.34,-.41),.009);
+          cracks *= splitFace(sc.xy,vec2(1.52,.23),vec2(1.12,.39),.006);
+          cracks *= splitFace(sc.xy,vec2(1.23,1.32),vec2(.79,1.52),.013);
+          cracks *= splitFace(sc.xy,vec2(.79,1.52),vec2(.59,1.26),.007);
+          cracks *= splitFace(sc.xy,vec2(.79,1.52),vec2(.29,1.71),.008);
+          cracks *= splitFace(sc.xy,vec2(-1.9,-.85),vec2(-1.47,-.72),.009);
+          cracks *= splitFace(sc.xy,vec2(-1.47,-.72),vec2(-1.19,-1.19),.006);
+          c *= mix(1.,cracks,smoothstep(.52,.6,abs(vMP.z)));
           c *= 1. - 0.38 * damp;                                   // wet concrete around the moss
           c = mix(c, vec3(0.025, 0.04, 0.008), stain * 0.85);      // green-black stain under the cushions
           diffuseColor.rgb = mix(c, diffuseColor.rgb, uClean);

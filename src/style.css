@@ -119,3 +119,20 @@ button { font: inherit; color: inherit; }
 .callout.left .lbl { text-align: right; }
 .callout .lbl b { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; }
 .callout .lbl span { display: block; font-size: 11px; opacity: 0.75; line-height: 1.35; margin-top: 2px; }
+#gl { touch-action:none }
+.in-gallery #hud :is(.beat,.keys,.progress,.act-label) { display:none }
+#collection { position:fixed; inset:0; z-index:6; pointer-events:none; mix-blend-mode:difference; color:white; font:12px var(--ui) }
+#collection button { pointer-events:auto; background:none; border:none; color:inherit; font:inherit; padding:12px; cursor:pointer; border-radius:28px }
+#collection button:hover { background:#ffffff22 }
+#collection button[aria-pressed=true] { background:white;color:black }
+#collection :is(.layouts,.viewer) { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); display:flex; align-items:center; padding:3px; border:1px solid #ffffff60; border-radius:32px; white-space:nowrap }
+#collection .viewer button { font-size:18px; padding:7px 17px }
+#collection .viewer span { font:12px monospace }
+#collection:not(.viewing) .viewer,#collection.viewing :is(.layouts,.guide) { display:none }
+#collection .restart { position:absolute; bottom:5%;left:18px }
+#collection .guide { position:absolute; top:36px; left:50%; transform:translateX(-50%); opacity:.75; white-space:nowrap }
+@media(max-width:650px){
+  #collection .guide {top:14%}
+  #collection .restart {left:50%;transform:translateX(-50%);bottom:0}
+  #collection :is(.layouts,.viewer) {bottom:8%}
+}
