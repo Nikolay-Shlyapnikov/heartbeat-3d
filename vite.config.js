@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite';
-
-// Relative base so the same build works on GitHub Pages (/heartbeat-3d/) and on any server path.
+import {defineConfig} from 'vite';
 export default defineConfig({
-  base: './',
-  build: { target: 'es2020', chunkSizeWarningLimit: 2000 },
+  base:'./',
+  build:{target:'es2020',chunkSizeWarningLimit:2000,
+    rolldownOptions:{input:['index.html','original.html']}
+  }
 });

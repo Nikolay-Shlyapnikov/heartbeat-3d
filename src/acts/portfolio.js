@@ -22,8 +22,7 @@ const count = 63;
 const first = 23;
 const photoIndex = (i,total) => T.MathUtils.euclideanModulo(i-first,total);
 const wrap = (v,n) => T.MathUtils.euclideanModulo(v+n/2,n)-n/2;
-const freeAt = 6.8;
-const hints = ['Вращайте и выберите кадр','Листайте и выберите кадр','','Выберите кадр'];
+const hints = ['Вращайте и выберите кадр','Листайте и выберите кадр','Двигайте мышью или проведите по экрану','Выберите кадр'];
 
 export class Portfolio extends Act {
   constructor(ctx,images) {
@@ -38,7 +37,6 @@ export class Portfolio extends Act {
     this.scene.background = new T.Color();
     this.ray = new T.Raycaster();
     this.point = new T.Vector2(9,9);
-    this.orbit = new T.Vector3();
     this.aim = new T.Vector3();
     this.rotation = new T.Euler();
     this.facing = new T.Euler(0,0,0,'YXZ');
@@ -95,7 +93,6 @@ export class Portfolio extends Act {
     this.cam.position.set(0,0,8);
     this.cam.quaternion.identity();
     this.flight=0;
-    this.resetFlow();
     this.destination=null;
     this.mode=0;
     this.selected=null;
@@ -130,17 +127,11 @@ export class Portfolio extends Act {
     this.nav.querySelector('.viewer span').textContent=String(photoIndex(this.selected,this.images.length)+1).padStart(2,'0')+' / '+this.images.length;
   }
 
-  resetFlow() {
-    this.flowTime=0;
-    this.spin=0;
-    this.speed=0;
-    this.lift=0;
-    this.lean=0;
-  }
-
   layout(mode,manual=true) {
-    if(mode===2) this.resetFlow();
-    this.manual=manual;
+    if(mode===2 && this.mode!==2) {
+      this.spin=this.speed=this.lift=this.lean=0;
+    }
+    this.manual=manual || mode===2;
     this.mode=mode;
     this.selected=null;
     this.sync();
@@ -162,7 +153,7 @@ export class Portfolio extends Act {
     else if (key==='ArrowLeft'||key==='ArrowRight') {
       const d=key==='ArrowRight'?1:-1;
       if (this.selected!==null) this.step(d);
-      else this.layout((this.mode+d+4)%4);
+      else this.layout(T.MathUtils.euclideanModulo(this.mode+d,hints.length));
     } else if (key==='Enter' && document.activeElement.tagName!=='BUTTON') this.open(this.selected===null?first:null);
     else return false;
     return true;
@@ -172,7 +163,7 @@ export class Portfolio extends Act {
     this.manual=true;
     if(this.mode===2) {
       const travel=Math.abs(dy)>Math.abs(dx)?dy:dx;
-      if(this.flowTime>=freeAt) this.speed=T.MathUtils.clamp(this.speed+travel*.026,-5,5);
+      this.speed=T.MathUtils.clamp(this.speed+travel*.026,-5,5);
       return;
     }
     this.angle+=dx*.007;
@@ -181,7 +172,7 @@ export class Portfolio extends Act {
   }
 
   onPointer(type,p) {
-    if(type==='move' && this.active && this.mode===2 && this.flowTime>=freeAt &&
+    if(type==='move' && this.active && this.mode===2 &&
        this.selected===null && !this.drag && Math.abs(this.point.x)<=1) {
       this.speed=T.MathUtils.clamp(this.speed+(p.x-this.point.x)*3.6,-5,5);
       this.lift=p.y*.52;
@@ -205,20 +196,13 @@ export class Portfolio extends Act {
       document.body.classList.add('in-gallery');
       this.sync();
     }
-    const mode=Math.floor(Math.max(0,bt-1)/4)%4;
+    const mode=Math.floor(Math.max(0,bt-1)/4)%hints.length;
     if (!this.manual && this.mode!==mode) this.layout(mode,false);
     const delta=this.ctx.director.paused ? 1/60 : dt;
     if(this.mode===2 && this.selected===null) {
-      // Stay in free orbit after the one-shot sequence, until another layout is chosen.
-      this.manual=true;
-      const before=this.flowTime;
-      this.flowTime+=dt;
-      if(this.flowTime>=freeAt) {
-        if(before<freeAt) this.nav.querySelector('.guide').textContent='Двигайте мышью или проведите по экрану';
-        this.spin+=(.16+this.speed)*delta;
-        this.speed*=Math.exp(-1.85*delta);
-        this.lean=T.MathUtils.damp(this.lean,this.lift,5,delta);
-      }
+      this.spin+=.16*dt+this.speed*delta;
+      this.speed*=Math.exp(-1.85*delta);
+      this.lean=T.MathUtils.damp(this.lean,this.lift,5,delta);
     }
     // Radial travel is independent of the orbit between photos.
     const target=this.mode===0?this.selected:null;
@@ -279,35 +263,15 @@ export class Portfolio extends Act {
         size=Math.abs(x)<6?spacing*.91:0;
         p.x=T.MathUtils.clamp(p.x,-width,width);
       } else if(this.mode===2) {
-        // Each layer travels along the same spiral, landing from back to front.
         const layer=i-first;
         if(layer>=0 && layer<this.images.length) {
-          const last=this.images.length-1;
-          const t=layer/last;
-          const time=this.flowTime;
-          const tau=2*Math.PI;
-          const phase=tau*layer/this.images.length;
-          // All prints start on one circle. The trailing edge lands last.
-          const gather=T.MathUtils.smootherstep(time,2+t*1.35,3.55+t*1.35);
-          const angle=phase+Math.min(time,4.9)*.74+gather*4.2;
-          const radius=Math.min(width*.37,height*.298)*(1-gather);
-          p.set(radius*Math.cos(angle),radius*Math.sin(angle),(layer-last)*.036*gather);
-          const small=Math.min(width,height)*.105;
-          const stackWidth=Math.min(width*.48,height*.53);
-          size=T.MathUtils.lerp(small,stackWidth,gather);
-          // Release the top prints first. Each follows a radial arc to its own
-          // latitude; only the azimuth and tilt respond to input afterwards.
-          const release=T.MathUtils.smootherstep(time,5.55+(1-t)*.35,6.45+(1-t)*.35);
-          if(release>0) {
-            const y=2*(layer+.5)/this.images.length-1;
-            const r=Math.sqrt(1-y*y);
-            const a=layer*2.399963+this.spin-(1-release)*.85;
-            this.orbit.set(r*Math.cos(a),y,r*Math.sin(a))
-              .multiplyScalar(Math.min(width*.35,height*.29))
-              .applyAxisAngle(Portfolio.right,this.lean);
-            p.lerp(this.orbit,release);
-            size=T.MathUtils.lerp(stackWidth,small*1.36,release);
-          }
+          const y=2*(layer+.5)/this.images.length-1;
+          const r=Math.sqrt(1-y*y);
+          const a=layer*2.399963+this.spin;
+          p.set(r*Math.cos(a),y,r*Math.sin(a))
+            .multiplyScalar(Math.min(width*.35,height*.29))
+            .applyAxisAngle(Portfolio.right,this.lean);
+          size=Math.min(width,height)*.105*1.36;
         } else p.set(0,0,-3);
       } else {
         const cols=aspect>=1.15?6:3;
@@ -318,12 +282,11 @@ export class Portfolio extends Act {
           ((rows-1)/2-Math.floor(index/cols))*step*.69,0);
         size=index>=0 && index<this.images.length?step*.965:0;
       }
-      const hover=card===this.hover && !expanded && (this.mode===0 || this.selected===null) && (this.mode!==2 || this.flowTime>=freeAt);
+      const hover=card===this.hover && !expanded && (this.mode===0 || this.selected===null);
       if(hover && this.mode===1) size*=1.22;
       const rate=1-Math.exp(-delta*(this.mode===2 ? 12 : 5.2+(i%7)*.53));
       card.position.copy(card.userData.base.lerp(p,rate));
-      if(this.mode===2) card.quaternion.identity();
-      else card.quaternion.slerp(q,rate);
+      card.quaternion.slerp(q,rate);
       card.userData.size=T.MathUtils.lerp(card.userData.size,Math.max(.0001,size),rate);
       const scale=card.userData.size;
       card.scale.set(scale,fullFrame?scale*1.5/photo.aspect:scale,scale);
@@ -338,7 +301,7 @@ export class Portfolio extends Act {
     this.cam.quaternion.identity();
     if(this.destination!==null && this.mode===0) {
       const tile=this.cards[this.destination];
-      const span=Math.min(width*.54,height*.44*this.minRatio,5.25);
+      const span=Math.min(width*.82,height*.69*this.minRatio,8.2);
       const near=8*.56/span;
       // Use the short longitude arc and keep the horizon level near the poles.
       const {x,y,z}=tile.position;

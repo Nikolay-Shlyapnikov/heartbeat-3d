@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Heartbeat · 3D</title>
+    <meta name="description" content="Архитектура в движении. Интерактивный 3D-фильм на Three.js в ритме сердцебиения." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' font-family='Arial Black'%3EG%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:wght@400;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  </head>
+  <body><a href="./" style="position:fixed;top:25px;left:70px;z-index:50;padding:7px 10px;background:#171717cc;color:#fff;font:12px Arial;border-radius:18px;text-decoration:none">← Все варианты</a>
+    <canvas id="gl"></canvas>
+
+
+    <div id="hud">
+      <div class="brand">G</div>
+      <div class="act-label"></div>
+      <button id="sound" type="button">звук вкл</button>
+      <div class="beat">
+        <canvas id="ecg" width="220" height="56"></canvas>
+        <div class="count"><span>Раз</span><span>Два</span><span>Три</span><span>♥</span></div>
+      </div>
+      <div class="progress"></div>
+      <div class="keys">← → сцены · пробел пауза</div>
+    </div>
+    <div id="hint"></div>
+
+    <nav id="collection" hidden aria-label="Галерея">
+      <a class="credits" href="./photos.html" target="_blank" rel="noopener">Авторы фото</a>
+      <div class="layouts"><button>Сфера</button><button>Лента</button><button>Поток</button><button>Сетка</button></div>
+      <div class="viewer"><button aria-label="Предыдущий кадр">←</button><span aria-live="polite"></span><button aria-label="Следующий кадр">→</button><button aria-label="Закрыть">×</button></div>
+      <div class="guide">Вращайте и выберите кадр</div>
+      <button class="restart">↺ С начала</button>
+    </nav>
+    <div id="start">
+      <div class="start-inner">
+        <div class="logo">G</div>
+        <p>Интерактивный 3D-фильм в ритме сердца</p>
+        <button type="button" id="go">Начать</button>
+        <small>лучше со звуком · ← → переключают сцены</small>
+      </div>
+      <div class="loading">Собираю сцены…</div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+
