@@ -13,7 +13,7 @@ button:hover,button.on{color:#222;background:#f7dfc7}span{opacity:.74}
 nav{display:flex;gap:6px}dialog{border:none;background:#101112;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none}img{width:100%;height:100%;object-fit:contain}dialog button{position:absolute;right:4vw;top:5vh;color:white}
 @media(max-width:750px){footer{flex-direction:column;gap:16px}footer small{display:none}aside{bottom:21vh}button{padding:11px 14px}small,b{font-size:9px}h1{font-size:36px}}
 @media(max-width:680px){header strong,header b{display:none}}</style>
-<canvas></canvas><header><a href="../" style="pointer-events:auto;color:inherit;text-decoration:none;font:12px Arial">← Все варианты</a><b>Слои города</b><button id="openPic">Весь кадр ↗</button></header>
+<canvas></canvas><header><a href="../variants.html" style="pointer-events:auto;color:inherit;text-decoration:none;font:12px Arial">← Все варианты</a><b>Слои города</b><button id="openPic">Весь кадр ↗</button></header>
 <aside><div><small id="num">01 / 02</small><h1>Панорама</h1></div><small>Жилая архитектура</small></aside>
 <footer><span>Вращайте мышью или прокручивайте</span><nav><button id="flat">Собрать</button><button id="wave">Волна</button><button id="turn">Оборот ↻</button></nav><small>3D / Макет</small></footer>
 <dialog><img alt="Рендер дома"><button>Закрыть ×</button></dialog>

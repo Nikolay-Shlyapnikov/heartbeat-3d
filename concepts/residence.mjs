@@ -1,0 +1,11 @@
+import {rolldown} from 'rolldown';
+import {readFileSync as read, writeFileSync} from 'node:fs';
+const pack=await rolldown({input:'src/residence/site.js',external:['./site.css']});
+const {output}=await pack.generate({format:'iife',minify:true});
+let js=output.find(f=>f.type==='chunk').code;
+let page=read('residence.html','utf8').replace('</head>',()=>'<style>'+read('src/residence/site.css','utf8')+'</style></head>');
+const photos=Object.fromEntries(['view','house'].map(key=>[key,'data:image/jpeg;base64,'+read('public/media/moscow/'+key+'.jpg').toString('base64')]));
+page=page.replace('/media/moscow/view.jpg',photos.view).replace('/media/moscow/house.jpg',photos.house);
+const skies=['kloofendal_48d_partly_cloudy_puresky','qwantani_dusk_2_puresky'].map(n=>'data:application/octet-stream;base64,'+read('public/media/sky/'+n+'.hdr').toString('base64'));
+writeFileSync('concepts/residence.html',page.replace(/<script type="module".*?<\/script>/,()=>'<script>window.clouds="data:image/png;base64,'+read('public/media/sky/clouds.png').toString('base64')+'";window.skies='+JSON.stringify(skies)+';window.renders='+JSON.stringify(photos)+';'+js+'</script>'));
+await pack.close();

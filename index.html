@@ -1,41 +1,17 @@
 <!doctype html>
 <html lang="ru">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Архитектура в движении | 3D-концепции</title>
-<style>
-*{box-sizing:border-box}
-body{margin:auto;padding:0 5vw 36px;max-width:1600px;background:#f5f3ee;color:#222321;font:16px/1.45 Arial,sans-serif}
-header,footer,h2,.intro{display:flex;align-items:center;justify-content:space-between}
-header,footer{padding:21px 0;border-bottom:1px solid #c9c7bf;font-size:12px}
-header{letter-spacing:.14em;text-transform:uppercase}
-strong{display:flex;align-items:center;gap:12px}
-strong:before{content:'';width:30px;height:26px;background:repeating-linear-gradient(90deg,#a84b28 0 3px,transparent 3px 6px);clip-path:polygon(0 40%,100% 0,100% 100%,0 100%)}
-.intro{margin:4vw 0 3vw;align-items:end;gap:24px}
-h1{font:normal clamp(48px,5.4vw,86px)/.98 Georgia;letter-spacing:-.06em;margin:0}
-p{margin:0;color:#575852;max-width:52ch}
-.intro p{max-width:30ch;font-size:14px}
-main{display:grid;grid-template-columns:repeat(2,1fr);gap:44px 2vw}
-a{color:inherit;text-decoration:none}
-figure{margin:0;overflow:hidden;position:relative;background:#222}
-img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;transition:transform .65s}
-small{position:absolute;top:15px;left:15px;background:#101010ad;color:white;padding:6px 12px;border-radius:22px;font-size:11px;letter-spacing:.08em}
-h2{font-size:clamp(24px,2.2vw,36px);font-weight:400;letter-spacing:-.04em;margin:14px 0 5px}
-h2:after{content:'↗';color:#a84b28}
-a:is(:hover,:focus-visible) img{transform:scale(1.05)}
-a:is(:hover,:focus-visible) h2{color:#a84b28}
-footer{border-top:1px solid #c9c7bf;border-bottom:none;margin-top:46px;color:#62635b}
-@media(max-width:800px){h1{font-size:clamp(34px,10vw,48px)}main{grid-template-columns:minmax(0,1fr);gap:30px}.intro{display:block;margin:34px 0 24px}.intro p{margin-top:16px;max-width:none}header{font-size:10px}body{font-size:15px}img{aspect-ratio:1.75}}
-@media(prefers-reduced-motion:reduce){img{transition:none}}
-</style>
-<header><strong>Жилая архитектура</strong>3D / 04</header>
-<div class="intro"><h1>Архитектура в движении</h1><p>Выберите одну из трёх новых концепций или откройте исходную галерею для сравнения.</p></div>
-<main>
-<a href="./concepts/layers.html"><figure><img src="./previews/layers.png" alt=""><small>01</small></figure><h2>Слои города</h2><p>Поверните скульптуру из 20 пластин. С одной стороны соберётся панорама двора, с другой появится фасад.</p></a>
-<a href="./concepts/dust.html"><figure><img src="./previews/dust.png" alt=""><small>02</small></figure><h2>Материя</h2><p>Проведите курсором по дому, чтобы раздвинуть облако точек. Пролетите сквозь него к следующему проекту.</p></a>
-<a href="./concepts/passage.html"><figure><img src="./previews/passage.png" alt=""><small>03</small></figure><h2>Анфилада</h2><p>Пройдите под светящимися арками. При приближении изображение распахнётся, открывая следующий зал.</p></a>
-<a href="./original.html"><figure><img src="./previews/original.png" alt=""><small>04 · Исходная версия</small></figure><h2>Сфера и поток</h2><p>После вступления с буквой G вращайте сферу и приближайтесь к снимкам. Галерею можно переключить в режим ленты, потока или сетки.</p></a>
-</main>
-<footer>Названия и характеристики жилых комплексов приведены для примера.</footer>
-</html>
-
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G / Жилая архитектура</title>
+<meta name="description" content="Коллекция жилой архитектуры. От силуэта дома до деталей фасада.">
+</head>
+<body>
+<div id="world" aria-hidden="true"></div>
+<header><a class="brand" href="#home" aria-label="На главную">G<span>Жилая<br>архитектура</span></a>
+<nav><a href="#collection">Проекты <sup>02</sup></a><a href="#about">О коллекции</a></nav></header>
+<main id="home"></main>
+<dialog id="collection"><button class="close" aria-label="Закрыть">×</button><small>Коллекция / 02</small><h2>Проекты</h2><div class="list"></div></dialog>
+<dialog id="about"><button class="close" aria-label="Закрыть">×</button><small>Жилая архитектура</small><h2>О коллекции</h2><p>Как меняется впечатление от дома, когда подходишь ближе? Издалека виден силуэт. С улицы замечаешь глубину окон, фактуру кирпича и свет в подъезде.</p><p>В коллекции два дома. Поверните макет мышью или пальцем, затем прокрутите страницу, чтобы рассмотреть фасад на рендере.</p><p class="note">Концепция для обсуждения. Макеты условные. Названия, районы и показатели проектов приведены для примера.</p><a href="#collection">Смотреть проекты ↗</a></dialog>
+<dialog id="viewer"><button class="close" aria-label="Закрыть">×</button><img alt=""></dialog>
+<script type="module" src="./src/residence/site.js"></script>
+</body></html>

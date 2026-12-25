@@ -18,7 +18,7 @@ nav{display:flex;gap:8px}article{width:25vw;height:1px;background:#ffffff45}div.
 dialog{background:#08090b;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;color:white}dialog img{width:100%;height:100%;object-fit:contain}dialog button{position:absolute;top:5vh;right:4vw}
 @media(max-width:760px){header{top:3vh}strong,small{font-size:9px}button{padding:11px 14px}footer{flex-direction:column-reverse;gap:18px}article{width:92vw}section{bottom:20vh}span{font-size:11px}}
 @media(max-width:680px){header strong,header b{display:none}}</style>
-<body class="@name"><canvas></canvas><header><a href="../" style="pointer-events:auto;color:inherit;text-decoration:none;font:12px Arial">← Все варианты</a><strong><i></i>@title</strong><button id="full">Исходный кадр ↗</button></header>
+<body class="@name"><canvas></canvas><header><a href="../variants.html" style="pointer-events:auto;color:inherit;text-decoration:none;font:12px Arial">← Все варианты</a><strong><i></i>@title</strong><button id="full">Исходный кадр ↗</button></header>
 <section><div><small id="number"></small><h1></h1></div><article><div class="bar"></div></article></section>
 <footer><span>@hint</span><nav><button id="mode">@mode</button><button id="go">@go ↗</button></nav></footer>
 <dialog><img alt="Рендер жилого комплекса"><button>Закрыть ×</button></dialog>
