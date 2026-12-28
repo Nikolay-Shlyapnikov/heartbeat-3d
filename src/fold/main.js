@@ -39,21 +39,6 @@ const showHouses=false
 if(!showHouses)document.body.classList.add('flat')
 let render
 const cards=[]
-const touch=matchMedia('(hover:none)')
-let pointer
-function revealAtPointer(){
- if(!pointer||touch.matches)return
- const {clientX,clientY}=pointer
- const frame=document.elementFromPoint(clientX,clientY)?.closest('.frame')
- if(!frame)return
- const box=frame.getBoundingClientRect()
- frame.style.setProperty('--x',clientX-box.left+'px')
- frame.style.setProperty('--y',clientY-box.top+'px')
-}
-addEventListener('pointermove',event=>{
- pointer=event
- revealAtPointer()
-},{passive:true})
 function update(){
  const y=scrollY/Math.max(1,$('#home').offsetHeight-$('.stage').offsetHeight)
  document.body.classList.toggle('compact',y>.36)
@@ -64,11 +49,8 @@ function update(){
   const box=card.getBoundingClientRect()
   const d=Math.abs(box.top+box.height/2-innerHeight*.52)/innerHeight
   card.style.setProperty('--crop',reduced.matches?'0%':clamp((d-.22)*1.6)*19+'%')
-  card.style.setProperty('--gray',touch.matches?clamp((d-.14)*3):1)
  })
- revealAtPointer()
 }
-touch.addEventListener('change',update)
 addEventListener('scroll',update,{passive:true})
 addEventListener('resize',update)
 update()
@@ -82,9 +64,6 @@ catalog.then(items=>{
   card.innerHTML='<span class="frame"><img alt=""></span><span class="caption"><span></span><small></small><i>↗</i></span>'
   const photo=card.querySelector('img')
   photo.src=item.photos[0]
-  const color=photo.cloneNode()
-  color.className='color'
-  photo.after(color)
   card.querySelector('.caption span').textContent=item.title
   card.querySelector('small').textContent='ЖК / '+String(i+1).padStart(2,'0')
   card.onclick=()=>show(item)

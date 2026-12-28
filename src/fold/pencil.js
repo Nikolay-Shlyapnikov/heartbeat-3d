@@ -1,3 +1,5 @@
+import {lineStudy} from './line-study.js'
+
 const paper='#f0eee9'
 
 function surface(width,height){
@@ -5,33 +7,6 @@ function surface(width,height){
  canvas.width=width
  canvas.height=height
  return canvas.getContext('2d')
-}
-
-function graphite(photo,w,h){
- const outline=surface(w,h), shade=surface(w,h)
- shade.drawImage(photo,0,0,w,h)
- const tone=shade.getImageData(0,0,w,h)
- outline.filter='blur('+w/450+'px)'
- outline.drawImage(photo,0,0,w,h)
- outline.filter='none'
- const lines=outline.getImageData(0,0,w,h)
- const luminance=(a,i)=>a[i]*.3+a[i+1]*.59+a[i+2]*.11
- for(let y=0;y<h;y++){
-  for(let x=0;x<w;x++){
-   const i=(y*w+x)*4,v=luminance(tone.data,i)
-   const grain=Math.random()-.5
-   const local=luminance(lines.data,i)
-   const edge=Math.max(0,local-v)
-   const dark=Math.max(0,1-local/222)
-   const slash=Math.sin((y+x*.76)*1600/w+grain*.8)
-   const hatch=Math.max(0,slash-.12)
-   const ink=Math.min(205,edge*2.6)*(1+grain*.42)
-   tone.data[i]=tone.data[i+1]=tone.data[i+2]=37
-   tone.data[i+3]=ink*1.35+dark*(59+128*hatch+grain*94)
-  }
- }
- shade.putImageData(tone,0,0)
- return shade.canvas
 }
 
 // Score long, consistent contrast changes along potential roof and window lines.
@@ -148,64 +123,110 @@ function pencilPath(frame,w,h){
  }
 }
 
+// Erase the ink to expose the perfectly registered photograph underneath.
+function enableBrush(frame,ctx){
+ const {width:w,height:h}=ctx.canvas
+ ctx.setTransform(1,0,0,1,0,0)
+ ctx.globalCompositeOperation='destination-out'
+ const tip=surface(160,160)
+ const gradient=tip.createRadialGradient(80,80,24,80,80,80)
+ gradient.addColorStop(0,'black')
+ gradient.addColorStop(1,'transparent')
+ tip.fillStyle=gradient
+ tip.fillRect(0,0,160,160)
+ let last,down,dragged=false
+ function paint(event){
+  const box=frame.getBoundingClientRect()
+  const scale=Math.max(box.width/w,box.height/h)
+  const x=w/2+(event.clientX-box.left-box.width/2)/scale
+  const y=h/2+(event.clientY-box.top-box.height/2)/scale
+  const radius=Math.min(135,Math.max(52,box.width*.095))/scale
+  const from=last||{x,y}
+  const steps=Math.max(1,Math.ceil(Math.hypot(x-from.x,y-from.y)/(radius*.24)))
+  for(let i=1;i<=steps;i++){
+   ctx.drawImage(tip.canvas,from.x+(x-from.x)*i/steps-radius,
+    from.y+(y-from.y)*i/steps-radius,2*radius,2*radius)
+  }
+  last={x,y}
+ }
+ frame.classList.add('ready')
+ frame.onpointerdown=e=>{
+  down={x:e.clientX,y:e.clientY}
+  dragged=false
+  last=null
+ }
+ frame.onpointermove=e=>{
+  if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>7)dragged=true
+  if(e.pointerType!=='touch'||dragged)paint(e)
+ }
+ frame.onpointerleave=frame.onpointercancel=frame.onpointerup=()=>{last=down=null}
+ frame.onclick=e=>{if(dragged&&e.detail)e.stopPropagation()}
+}
+
 export function drawProject(photo,reduced){
- if(reduced.matches||!window.IntersectionObserver)return
+ if(!window.IntersectionObserver)return
  const frame=photo.parentElement
  frame.classList.add('waiting-for-drawing')
  const observer=new IntersectionObserver(async ([entry])=>{
   if(entry.intersectionRatio<.23)return
   observer.disconnect()
-  let canvas
   try{
    await photo.decode()
-   if(reduced.matches)return
-   const limit=innerWidth<700?1200:1800
-   const ratio=Math.min(1,limit/Math.max(photo.naturalWidth,photo.naturalHeight))
+   const limit=innerWidth<700?1280:1600
+   const ratio=Math.min(2,limit/Math.max(photo.naturalWidth,photo.naturalHeight))
    const w=Math.max(1,Math.round(photo.naturalWidth*ratio))
    const h=Math.max(1,Math.round(photo.naturalHeight*ratio))
-   const guides=findGuides(photo,700,394)
    const ctx=surface(w,h)
-   canvas=ctx.canvas
-   canvas.className='drawing'
-   canvas.setAttribute('aria-hidden','true')
-   const shade=graphite(photo,w,h)
+   ctx.fillStyle='white'
+   ctx.fillRect(0,0,w,h)
+   ctx.drawImage(photo,0,0,w,h)
+   const shade=lineStudy(ctx.canvas)
+   const guides=findGuides(photo,700,394)
    const trace=pencilPath(frame,w,h)
    const drawing=surface(w,h)
-   frame.append(canvas)
-   frame.classList.add('painted')
+   ctx.canvas.className='drawing'
+   ctx.canvas.setAttribute('aria-hidden','true')
+   frame.append(ctx.canvas)
    ctx.scale(w/700,h/394)
    const start=performance.now()
    const clamp=t=>Math.max(0,Math.min(1,t))
    function tick(now){
     const t=(now-start)/1000
-    if(reduced.matches||t>=7.9){canvas.remove();return}
-    if(t<6.45){
-     ctx.fillStyle=paper
-     ctx.fillRect(0,0,700,394)
-     ctx.lineWidth=.46
-     ctx.strokeStyle='rgba(52,50,45,'+(.62-.43*clamp((t-1)/2))+')'
-     guides.forEach(([x,y,a,b],i)=>{
-      const p=clamp((t-i*.049)*3.2)
-      ctx.beginPath()
-      ctx.moveTo(x,y)
-      ctx.lineTo(x+(a-x)*p,y+(b-y)*p)
-      ctx.stroke()
-     })
-     if(t>.72){
-      drawing.globalCompositeOperation='copy'
-      drawing.drawImage(trace(clamp((t-.72)/5.5)),0,0)
-      drawing.globalCompositeOperation='source-in'
-      drawing.drawImage(shade,0,0)
-      ctx.drawImage(drawing.canvas,0,0,700,394)
+    if(reduced.matches||t>=6.5){
+     ctx.drawImage(shade,0,0,700,394)
+     enableBrush(frame,ctx)
+     return
+    }
+    ctx.fillStyle=paper
+    ctx.fillRect(0,0,700,394)
+    ctx.lineWidth=.46
+    ctx.strokeStyle='rgba(52,50,45,'+(.62-.43*clamp((t-1)/2))+')'
+    guides.forEach(([x,y,a,b],i)=>{
+     const p=clamp((t-i*.049)*3.2)
+     ctx.beginPath()
+     ctx.moveTo(x,y)
+     ctx.lineTo(x+(a-x)*p,y+(b-y)*p)
+     ctx.stroke()
+    })
+    if(t>.72){
+     drawing.globalCompositeOperation='copy'
+     drawing.drawImage(trace(clamp((t-.72)/5.5)),0,0)
+     drawing.globalCompositeOperation='source-in'
+     drawing.drawImage(shade,0,0)
+     ctx.drawImage(drawing.canvas,0,0,700,394)
+     if(t>6.1){
+      ctx.globalAlpha=clamp((t-6.1)/.4)
+      ctx.drawImage(shade,0,0,700,394)
+      ctx.globalAlpha=1
      }
     }
-    const p=clamp((t-6.55)/1.35)
-    canvas.style.opacity=1-p*p*(3-2*p)
     requestAnimationFrame(tick)
    }
    tick(start)
-  }catch{canvas?.remove()}
-  finally{frame.classList.remove('waiting-for-drawing')}
+  }catch(error){
+   frame.querySelector('.drawing')?.remove()
+   console.warn('Не удалось подготовить рисунок',error)
+  }finally{frame.classList.remove('waiting-for-drawing')}
  },{threshold:.23})
  observer.observe(frame)
 }

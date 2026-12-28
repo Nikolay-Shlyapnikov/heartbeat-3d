@@ -14,9 +14,9 @@ nav{gap:3vw}
 nav a:hover,nav button:hover,footer a:hover{text-decoration:underline;text-underline-offset:5px}
 sup{font-size:10px}
 #home{height:210svh}
-.stage{height:100svh;position:sticky;top:0;overflow:hidden;background:radial-gradient(ellipse at 28% 22%,#faf9f5,transparent 76%),linear-gradient(140deg,#f3f1ec,#dfdcd5)}
+.stage{height:100svh;position:sticky;top:0;overflow:hidden;background:radial-gradient(ellipse at 26% 16%,#fcfbf7,transparent 72%),linear-gradient(142deg,#f1efe9,#dcd9d1)}
 canvas{position:absolute;width:100%;height:100%;inset:0}
-h1{position:absolute;width:min(81vw,158svh);aspect-ratio:642/147;left:50%;top:43%;transform:translate(-50%,-50%);margin:0;pointer-events:none}
+h1{position:absolute;width:min(89vw,168svh);aspect-ratio:642/147;left:50%;top:43%;transform:translate(-50%,-50%);margin:0;pointer-events:none}
 h1 b{position:absolute;inset:0;filter:drop-shadow(1px 2px 0 #ccc8bf) drop-shadow(2px 3px 0 #b9b6ae) drop-shadow(5px 8px 4px #615b5066) drop-shadow(12px 19px 10px #514e4744);animation:rise .95s both;animation-delay:var(--delay)}
 h1 b:before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#fff,#f8f6f1);mask:var(--mask) center/100% 100%;clip-path:inset(0 var(--right) 0 var(--left))}
 @keyframes rise{from{opacity:0;transform:translate(5px,8px);filter:none}}
@@ -27,21 +27,11 @@ button:hover i,.close:hover{background:#24231f;color:white}
 #projects{padding:5vh var(--edge)}
 .card{display:block;width:100%;margin-bottom:14vh;text-align:left}
 .frame{position:relative;display:block;overflow:hidden;clip-path:inset(0 var(--crop,0%))}
-.card img{width:100%;display:block;height:70svh;object-fit:cover;filter:grayscale(var(--gray,1));transition:filter .75s,scale 1.2s}
-.card .color{display:none}
+.card img{width:100%;display:block;height:70svh;object-fit:cover; }
 .waiting-for-drawing img{visibility:hidden}
-.card .painted img:first-child{filter:none;transition:none}
-.card .painted .color{display:none}
 .drawing{object-fit:cover;pointer-events:none}
-@media(hover:hover){
- .card .color{
-  display:block;position:absolute;inset:0;pointer-events:none;
-  filter:none;opacity:0;transition:opacity .32s;
-  mask-image:radial-gradient(circle clamp(115px,16vw,320px) at var(--x,-400px) var(--y,-400px),#000 55%,#000d 70%,transparent 100%);
- }
- .frame:hover .color{opacity:1}
- .card:focus-visible .frame:not(:hover) img:first-child{filter:none}
-}
+.frame.ready{cursor:crosshair;touch-action:pan-y pinch-zoom}
+.card:focus-visible .drawing{opacity:0}
 .caption{padding-top:18px;font-size:clamp(34px,5vw,90px);letter-spacing:-.05em}
 small{font:13px Arial;letter-spacing:0}
 footer{border-top:1px solid #bbb}
@@ -63,7 +53,10 @@ body:not(.compact) header{mix-blend-mode:multiply}.caption span{overflow-wrap:an
 .foot{z-index:2}
 .stage.finished h1 b{animation:none}
 .assembly{mask-image:linear-gradient(transparent 0%,#0001 10%,#000 26%,#000 74%,#0001 90%,transparent)}
-.flat h1{top:50%}.flat .stage>canvas:not(.assembly){display:none}
+.flat h1{top:50%;font-size:clamp(10px,1.35vw,22px)}
+.flat h1 b{filter:drop-shadow(.05em .08em .025em #cbc7be) drop-shadow(.11em .16em .05em #bdb8ae) drop-shadow(.19em .32em .16em #554f4570) drop-shadow(.45em .78em .55em #514b423d)}
+.flat h1 b:before{background:linear-gradient(134deg,#fff 6%,#faf9f5 51%,#f1efe8)}
+.flat .stage>canvas:not(.assembly){display:none}
 
 #team{margin:0 var(--edge);padding:3vh 0 7vh;border-top:1px solid #aaa79e}
 #team h2{font-size:clamp(28px,3.2vw,64px)}

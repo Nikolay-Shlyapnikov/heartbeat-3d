@@ -44,7 +44,7 @@ export function paperLetters(scene,ink,edges,map,time){
  const lookup=new T.DataTexture(cells,120,19,T.RGFormat,T.FloatType)
  lookup.needsUpdate=true
  const face=new T.MeshLambertMaterial({map})
- const edge=new T.MeshLambertMaterial({color:0xddd8ce})
+ const edge=new T.MeshStandardMaterial({color:0xe9e5db,roughness:.78})
  for(const material of [face,edge]){
   material.onBeforeCompile=shader=>{
    shader.uniforms.cells={value:lookup}
@@ -60,9 +60,14 @@ export function paperLetters(scene,ink,edges,map,time){
      vec2 origin=vec2(mod(cell.x,6.),floor(cell.x/6.));
      vec2 coord=(origin+.015+vec2(local.x,1.-local.y)*.97)/6.;
      vec3 photo=textureGrad(map,coord,dFdx(tilePos)/6.,dFdy(tilePos)/6.).rgb;
-     float wash=smoothstep(.775,.957,elapsed-.024*tilePos.x/120.);
+     float x=tilePos.x/120.;
+     float wash=smoothstep(.736,.895,elapsed-.048*x);
+     float grain=fract(52.982*fract(dot(tilePos*24.,vec2(.06711,.00584))))-.5;
+     float glint=1.-smoothstep(.0,.24,abs(x-(elapsed-.765)*6.8));
+     vec3 paper=mix(vec3(1.,1.,.992),vec3(.91,.91,.895),x);
+     paper*=1.005+.037*grain+.065*glint;
      vec3 ink=vec3(dot(photo,vec3(.2126,.7152,.0722)));
-     diffuseColor.rgb=mix(mix(photo,ink,smoothstep(0.,.65,wash)),vec3(1.,.985,.95),wash);
+     diffuseColor.rgb=mix(mix(photo,ink,smoothstep(0.,.65,wash)),paper,wash);
     #endif
    `)
   }
@@ -70,9 +75,9 @@ export function paperLetters(scene,ink,edges,map,time){
  const letters=edges.slice(1).map((right,i)=>{
   const center=(edges[i]+right)/2
   const geometry=new T.ExtrudeGeometry(outline(ink,edges[i],right,center),{
-   depth:17,bevelSize:.32,bevelThickness:.45,bevelSegments:2
+   depth:17,bevelSize:.48,bevelThickness:.72,bevelSegments:3
   })
-  geometry.translate(0,0,-17.5)
+  geometry.translate(0,0,-17.72)
   const left=edges[i]
   const pos=geometry.getAttribute('position')
   const grid=new T.BufferAttribute(new Float32Array(pos.count*2),2)
@@ -85,7 +90,9 @@ export function paperLetters(scene,ink,edges,map,time){
   // The travelling assembly front meets the camera at each letter.
   const delay=(321-x)/642*.35
   scene.add(mesh)
+  let assembledAt=0
   function register(u,v,tile,arrival){
+   assembledAt=Math.max(assembledAt,arrival)
    const offset=2*(120*v/8+i*10+(u-left)/8)
    cells[offset]=tile
    cells[offset+1]=arrival
@@ -101,7 +108,7 @@ export function paperLetters(scene,ink,edges,map,time){
     }
    }
   }
-  return {mesh,x,delay,left,right,register}
+  return {mesh,x,delay,left,right,register,get assembledAt(){return assembledAt}}
  })
  return {
   letters,
