@@ -29,6 +29,10 @@ button:hover i,.close:hover{background:#24231f;color:white}
 .frame{position:relative;display:block;overflow:hidden;clip-path:inset(0 var(--crop,0%))}
 .card img{width:100%;display:block;height:70svh;object-fit:cover;filter:grayscale(var(--gray,1));transition:filter .75s,scale 1.2s}
 .card .color{display:none}
+.waiting-for-drawing img{visibility:hidden}
+.card .painted img:first-child{filter:none;transition:none}
+.card .painted .color{display:none}
+.drawing{object-fit:cover;pointer-events:none}
 @media(hover:hover){
  .card .color{
   display:block;position:absolute;inset:0;pointer-events:none;

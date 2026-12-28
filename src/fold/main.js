@@ -1,4 +1,5 @@
 import title from './title.png'
+import {drawProject} from './pencil.js'
 const $=s=>document.querySelector(s), clamp=x=>Math.max(0,Math.min(x,1))
 const heading=$('h1'), dialog=$('dialog'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const logo=new Image()
@@ -88,6 +89,7 @@ catalog.then(items=>{
   card.querySelector('small').textContent='ЖК / '+String(i+1).padStart(2,'0')
   card.onclick=()=>show(item)
   $('#projects').append(card);cards.push(card)
+  drawProject(photo,reduced)
  })
  update()
 }).catch(()=>$('#projects').textContent='Не удалось загрузить проекты. Обновите страницу.')
