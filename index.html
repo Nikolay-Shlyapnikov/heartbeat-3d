@@ -9,7 +9,10 @@
 <body>
 <header>
 <a href="#home" class="brand"><img src="./src/fold/brand.png" alt="Градографика, проектное бюро"></a>
-<nav><a href="#projects">Проекты <sup></sup></a><a href="#team">Сотрудники</a><button id="info">О бюро</button></nav>
+<button id="toggle" aria-expanded="false" aria-controls="sections">Меню</button>
+<nav id="sections" aria-label="Разделы сайта"><a href="#home">Главная</a><a href="#projects">Проекты <sup></sup></a><a href="#process">Как мы работаем</a><a href="#team">Сотрудники</a><a href="#contact">Контакты</a><button id="info">О бюро</button></nav>
+<svg class="trace" aria-hidden="true"><path pathLength="1"/></svg>
+<span class="jump" aria-hidden="true"></span>
 </header>
 <main>
 <section id="home"><div class="stage">
@@ -18,6 +21,30 @@
 <div class="foot"><span>Жилая архитектура</span><button id="scroll"><i>↓</i> Прокрутите вниз</button><span>Санкт-Петербург</span></div>
 </div></section>
 <div id="projects"></div>
+<section id="process" aria-labelledby="process-heading">
+  <h2 id="process-heading">Как мы работаем</h2>
+  <div class="process-layout">
+    <figure>
+      <div class="drawing">
+        <img width="1672" height="941" loading="lazy" alt="Ступенчатый фасад жилого дома со стороны двора">
+        <div class="compare" hidden>
+          <img alt="" loading="lazy">
+          <i aria-hidden="true">↔</i>
+          <input type="range" min="0" max="100" value="0" aria-label="Доля карандашного эскиза в процентах">
+        </div>
+      </div>
+      <figcaption>
+        <span>Вид со двора</span>
+        <button type="button" disabled>▷ Смотреть прорисовку</button>
+      </figcaption>
+    </figure>
+    <div class="bio">
+      <h3>От эскиза <br>к дому</h3>
+      <p>Первые линии на бумаге задают силуэт дома. Пробуем разную высоту секций, смотрим, где откроется небо над двором и как лягут тени.</p>
+      <p>Затем спускаемся на уровень улицы. Намечаем входы, уточняем пропорции окон. Собираем фасад в цвете и смотрим, каким его увидит человек по дороге домой.</p>
+    </div>
+  </div>
+</section>
 <section id="team" aria-labelledby="team-heading">
   <h2 id="team-heading">Сотрудники</h2>
   <div class="profile">
@@ -28,6 +55,23 @@
       <p>Проектирует жилые кварталы и дворы. Начинает с карандашного эскиза, на котором отмечает пути от подъездов к саду, места для встреч и тихие уголки у окон.</p>
       <small>В бюро с 2019 года</small>
     </div>
+  </div>
+</section>
+<section id="contact" aria-labelledby="contact-heading">
+  <h2 id="contact-heading">Контакты</h2>
+  <div class="contact-layout">
+    <div class="bio">
+      <h3>Обсудим<br>проект?</h3>
+      <p>Расскажите, где находится участок и что вы хотите построить. Если у вас пока только идея, начнём с неё.</p>
+    </div>
+    <form class="stamp" method="post" action="./contact">
+      <div class="stamp-title"><strong>Градографика</strong><span>Проектное бюро<br>Санкт-Петербург</span></div>
+      <label>Имя<input name="name" autocomplete="name" maxlength="100" required></label>
+      <label>Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <label class="brief">О проекте<textarea name="message" rows="3" maxlength="1500" required></textarea></label>
+      <div class="stamp-foot"><span>Лист 01</span><button>Отправить заявку ↗</button></div>
+      <output aria-live="polite"></output>
+    </form>
   </div>
 </section>
 </main>

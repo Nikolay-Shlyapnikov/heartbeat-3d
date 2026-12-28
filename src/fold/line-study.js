@@ -1,7 +1,7 @@
 // Trace ridges of the gradient, then draw simplified contours with a tapered nib.
-export function lineStudy(source){
+export function lineStudy(source,record,{contrast=100,hatching=100}={}){
  const {width:w,height:h}=source
- const sheet=document.createElement('canvas')
+ const sheet=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas')
  sheet.width=w;sheet.height=h
  const pen=sheet.getContext('2d',{willReadFrequently:true})
  pen.drawImage(source,0,0)
@@ -31,44 +31,44 @@ export function lineStudy(source){
   let count=0
   for(let i=0;i<256;i++)if((count+=histogram[i])>=size*q)return i/255
  }
- const black=quantile(.19),middle=quantile(.41)
+ const black=quantile(.19*hatching/100),middle=quantile(.41)
  pen.filter='none'
  pen.fillStyle='#fff'
  pen.fillRect(0,0,w,h)
  pen.strokeStyle=pen.fillStyle='#19191c'
  function line(x,y,a,b,width,alpha,over=0){
-  const length=Math.hypot(a-x,b-y)
-  if(length<1)return
-  const u=(a-x)/length,v=(b-y)/length
-  const nib=Math.min(2,length*.28)
-  const r=width*.5
+  width*=Math.sqrt(contrast/100)
+  alpha=Math.min(1,alpha*contrast/100)
   const s=over*rand(),e=over*rand()
-  pen.globalAlpha=alpha
-  pen.beginPath()
-  pen.moveTo(x-u*s,y-v*s)
-  pen.lineTo(x+u*nib-v*r,y+v*nib+u*r)
-  pen.lineTo(a-u*nib-v*r*.73,b-v*nib+u*r*.73)
-  pen.lineTo(a+u*e,b+v*e)
-  pen.lineTo(a-u*nib+v*r,b-v*nib-u*r)
-  pen.lineTo(x+u*nib+v*r*.65,y+v*nib-u*r*.65)
-  pen.fill()
+  if(record)record(x,y,a,b,width,alpha,s,e)
+  drawMark(pen,x,y,a,b,width,alpha,s,e)
  }
- // Ink masses are made of individual slashes. End each one at the light boundary.
- for(let k=0;k<w+h;k+=.95+rand()*.63){
-  const intercept=k+(rand()-.5)*.8
-  let start=-1
-  const end=Math.min(w-1,Math.floor(intercept))
-  for(let x=Math.max(0,Math.ceil(intercept-h+1));x<=end;x++){
-   const y=Math.round(intercept-x),i=y*w+x
-   const value=field[i]+.26*(field[i]-broad[i])
-   // Keep air between strokes in even, shaded grass. Preserve deep branch shadows.
-   const lawn=green[i]&&Math.abs(field[i]-broad[i])<.032&&y>h*.68
-   const dark=value<black*(green[i] ? .78:1)&&(!lawn||Math.floor(k)%4===0)
-   if(start<0&&dark)start=x
-   if(start>=0&&(!dark||x===end)){
-    if(x-start>=3)line(start,intercept-start,x,intercept-x+rand()-.5,1.35+rand()*.94,.85+rand()*.15,4)
-    start=-1
-   }
+ // Vary the hand angle between small groups, stopping at changes of tone.
+ function inShadow(x,y){
+  if(x<0||y<0||x>=w||y>=h)return false
+  const i=Math.floor(y)*w+Math.floor(x)
+  return field[i]+.26*(field[i]-broad[i])<black*(green[i] ? .78:1)
+ }
+ for(let n=0;n<size/44*hatching/100;n++){
+  const x=rand()*w,y=rand()*h
+  if(!inShadow(x,y))continue
+  const i=Math.floor(y)*w+Math.floor(x)
+  const grass=green[i]&&y>h*.68&&Math.abs(field[i]-broad[i])<.032
+  if(grass&&rand()<.57)continue
+  const angle=(grass?-.23:-.82)+.33*Math.sin(x*.021+y*.01)+(rand()-.5)*.51
+  const span=green[i]?11:23
+  const gap=1.2+rand()*1.25
+  const fan=(rand()-.5)*.052
+  for(let j=-3;j<=3;j++){
+   const dir=angle+fan*j+(rand()-.5)*.09
+   const u=Math.cos(dir),v=Math.sin(dir)
+   const cx=x-v*j*gap,cy=y+u*j*gap
+   if(!inShadow(cx,cy))continue
+   const reach=span*(.38+rand()*.78)
+   let l=1,r=1
+   while(l<reach&&inShadow(cx-l*u,cy-l*v))l++
+   while(r<reach&&inShadow(cx+r*u,cy+r*v))r++
+   if(l+r>=4)line(cx-l*u,cy-l*v,cx+r*u,cy+r*v,1.1+rand()*1.6,.64+rand()*.36,2)
   }
  }
  for(let i=w+1;i<size-w-1;i++){
@@ -143,17 +143,36 @@ export function lineStudy(source){
   }
  }
  // Sparse sets of parallel accents in half tones.
- for(let n=0;n<size/750;n++){
+ for(let n=0;n<size/750*hatching/100;n++){
   const x=Math.floor(rand()*w),y=Math.floor(rand()*h)
   const value=field[y*w+x]
   if(green[y*w+x]||value<black||value>middle)continue
-  for(let j=0;j<5;j++){
+  const angle=-.78+(rand()-.5)*.85,count=2+rand()*5
+  for(let j=0;j<count;j++){
    const a=x+j*4,b=y+j
    if(a>=w||b>=h||field[b*w+a]>middle)break
    const r=3+rand()*5
-   line(a-r,b+r,a+r,b-r,1.15,.84,2)
+   const dx=r*Math.cos(angle+j*.024),dy=r*Math.sin(angle+j*.024)
+   line(a-dx,b-dy,a+dx,b+dy,.8+rand()*.6,.64+rand()*.35,2)
   }
  }
  pen.globalAlpha=1
  return pen.canvas
 }
+
+export function drawMark(pen,x,y,a,b,width,alpha,s,e){
+  const length=Math.hypot(a-x,b-y)
+  if(length<1)return
+  const u=(a-x)/length,v=(b-y)/length
+  const nib=Math.min(2,length*.28)
+  const r=width*.5
+  pen.globalAlpha=alpha
+  pen.beginPath()
+  pen.moveTo(x-u*s,y-v*s)
+  pen.lineTo(x+u*nib-v*r,y+v*nib+u*r)
+  pen.quadraticCurveTo((x+a)/2-v*r*1.6,(y+b)/2+u*r*1.6,a-u*nib-v*r*.73,b-v*nib+u*r*.73)
+  pen.lineTo(a+u*e,b+v*e)
+  pen.lineTo(a-u*nib+v*r,b-v*nib-u*r)
+  pen.lineTo(x+u*nib+v*r*.65,y+v*nib-u*r*.65)
+  pen.fill()
+ }

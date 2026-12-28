@@ -1,7 +1,49 @@
 import title from './title.png'
-import {drawProject} from './pencil.js'
+import {sphere} from './sphere.js'
+import {jumpMenu} from './menu.js'
+import {courtyardFilm} from './courtyard.js'
+import {drafting,comparison} from './drafting.js'
 const $=s=>document.querySelector(s), clamp=x=>Math.max(0,Math.min(x,1))
 const heading=$('h1'), dialog=$('dialog'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
+jumpMenu(reduced)
+setupProcess()
+drafting(reduced)
+function setupProcess(){
+ const frame=$('#process .drawing'),picture=frame.querySelector('img')
+ const button=$('#process button')
+ const embedded=window.foldItems?.find(item=>item.coverPath==='media/moscow/courtyard.jpg')
+ const sketch=embedded?.sketch??'media/moscow/study.png'
+ const render=embedded?.photos[0]??'media/moscow/courtyard.jpg'
+ const compare=comparison(frame,sketch,reduced)
+ picture.src=reduced.matches?render:sketch
+ if(reduced.matches)compare(true)
+ let stop,played=false
+ function finish(){
+  stop=null
+  compare(true)
+  button.textContent='↻ Повторить рисунок'
+ }
+ function play(){
+  compare(false)
+  played=true
+  button.textContent='Показать рендер'
+  stop=courtyardFilm(frame,sketch,finish)
+  picture.src=render
+ }
+ button.onclick=()=>{
+  if(stop){stop();finish()}
+  else play()
+ }
+ const observer=new IntersectionObserver(([entry])=>{
+  if(!entry.isIntersecting){
+   if(stop){stop();finish()}
+   return
+  }
+  button.disabled=false
+  if(!played&&!reduced.matches&&entry.intersectionRatio>=.6)play()
+ },{threshold:[0,.6]})
+ observer.observe(frame)
+}
 const logo=new Image()
 const edges=[0,54,103,152,210,260,310,359,410,490,542,596,642]
 logo.onload=()=>{
@@ -38,18 +80,13 @@ $('#scroll').onclick=()=>window.scrollTo(0,showHouses&&scrollY<innerHeight*.6?in
 const showHouses=false
 if(!showHouses)document.body.classList.add('flat')
 let render
-const cards=[]
+
 function update(){
  const y=scrollY/Math.max(1,$('#home').offsetHeight-$('.stage').offsetHeight)
  document.body.classList.toggle('compact',y>.36)
  heading.style.opacity=1-clamp(y*2.35)
  heading.style.transform='translate(-50%,-50%) scale('+(1+(reduced.matches?0:clamp(y*2)*.38))+')'
  if(y<2)render?.(reduced.matches?1:clamp(y))
- cards.forEach(card=>{
-  const box=card.getBoundingClientRect()
-  const d=Math.abs(box.top+box.height/2-innerHeight*.52)/innerHeight
-  card.style.setProperty('--crop',reduced.matches?'0%':clamp((d-.22)*1.6)*19+'%')
- })
 }
 addEventListener('scroll',update,{passive:true})
 addEventListener('resize',update)
@@ -58,19 +95,37 @@ if(showHouses)import('./house.js').then(m=>{render=m.scene($('canvas'));update()
 const catalog=window.foldItems?Promise.resolve(window.foldItems):fetch('./collection.json').then(r=>r.json())
 catalog.then(items=>{
  $('sup').textContent=String(items.length).padStart(2,'0')
- items.forEach((item,i)=>{
-  const card=document.createElement('button')
-  card.className='card'
-  card.innerHTML='<span class="frame"><img alt=""></span><span class="caption"><span></span><small></small><i>↗</i></span>'
-  const photo=card.querySelector('img')
-  photo.src=item.photos[0]
-  card.querySelector('.caption span').textContent=item.title
-  card.querySelector('small').textContent='ЖК / '+String(i+1).padStart(2,'0')
-  card.onclick=()=>show(item)
-  $('#projects').append(card);cards.push(card)
-  drawProject(photo,reduced)
+ let current=0
+ function open(index){
+  current=(index+items.length)%items.length
+  const item=items[current]
+  const h=document.createElement('h2'),p=document.createElement('p')
+  h.textContent=item.title;p.textContent=item.text
+  const controls=document.createElement('div')
+  controls.className='viewer-nav'
+  controls.innerHTML='<button aria-label="Предыдущий проект">←</button><span></span><button aria-label="Следующий проект">→</button>'
+  controls.querySelector('span').textContent=(current+1)+' / '+items.length
+  controls.firstChild.onclick=()=>open(current-1)
+  controls.lastChild.onclick=()=>open(current+1)
+  const article=$('article')
+  article.replaceChildren(h)
+  if(items.length>1)article.append(controls)
+  item.photos.forEach(src=>{
+   const img=new Image()
+   img.alt=item.title;img.src=src
+   article.append(img)
+  })
+  article.append(p)
+  dialog.setAttribute('aria-label',item.title)
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+ }
+ dialog.addEventListener('keydown',e=>{
+  if(!dialog.querySelector('.viewer-nav'))return
+  if(e.key==='ArrowRight')open(current+1)
+  if(e.key==='ArrowLeft')open(current-1)
  })
- update()
+ sphere($('#projects'),items,open,reduced)
 }).catch(()=>$('#projects').textContent='Не удалось загрузить проекты. Обновите страницу.')
 
 
