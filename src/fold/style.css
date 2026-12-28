@@ -26,9 +26,18 @@ i,.close{display:grid;place-items:center;width:44px;height:44px;border:1px solid
 button:hover i,.close:hover{background:#24231f;color:white}
 #projects{padding:5vh var(--edge)}
 .card{display:block;width:100%;margin-bottom:14vh;text-align:left}
-.frame{display:block;overflow:hidden;clip-path:inset(0 var(--crop,0%))}
+.frame{position:relative;display:block;overflow:hidden;clip-path:inset(0 var(--crop,0%))}
 .card img{width:100%;display:block;height:70svh;object-fit:cover;filter:grayscale(var(--gray,1));transition:filter .75s,scale 1.2s}
-@media(hover:hover){.card:hover img,.card:focus-visible img{filter:none;scale:1.025}}
+.card .color{display:none}
+@media(hover:hover){
+ .card .color{
+  display:block;position:absolute;inset:0;pointer-events:none;
+  filter:none;opacity:0;transition:opacity .32s;
+  mask-image:radial-gradient(circle clamp(115px,16vw,320px) at var(--x,-400px) var(--y,-400px),#000 55%,#000d 70%,transparent 100%);
+ }
+ .frame:hover .color{opacity:1}
+ .card:focus-visible .frame:not(:hover) img:first-child{filter:none}
+}
 .caption{padding-top:18px;font-size:clamp(34px,5vw,90px);letter-spacing:-.05em}
 small{font:13px Arial;letter-spacing:0}
 footer{border-top:1px solid #bbb}
@@ -51,3 +60,26 @@ body:not(.compact) header{mix-blend-mode:multiply}.caption span{overflow-wrap:an
 .stage.finished h1 b{animation:none}
 .assembly{mask-image:linear-gradient(transparent 0%,#0001 10%,#000 26%,#000 74%,#0001 90%,transparent)}
 .flat h1{top:50%}.flat .stage>canvas:not(.assembly){display:none}
+
+#team{margin:0 var(--edge);padding:3vh 0 7vh;border-top:1px solid #aaa79e}
+#team h2{font-size:clamp(28px,3.2vw,64px)}
+.profile{display:grid;grid-template-columns:58% 20% 22%;align-items:center;margin-top:3vh}
+.profile img{grid-area:1/1/2/3;width:100%;height:auto;mix-blend-mode:multiply}
+@media(min-width:761px){.profile img{mask-image:linear-gradient(to right,#000 65%,transparent 77%)}}
+.bio{grid-area:1/2/2/4;position:relative;padding:0 2vw}
+.bio h3{margin:0;font:normal clamp(48px,6.2vw,130px)/.95 Arial;letter-spacing:-.06em}
+.bio p{font-size:clamp(16px,1.42vw,29px);line-height:1.45;max-width:36ch;margin:1.7em 0}
+.bio .role{margin:.85em 0;font-size:clamp(18px,1.7vw,32px)}
+.bio small{color:#615e57;font-size:clamp(13px,1vw,20px)}
+@media(max-width:760px){
+ .profile{display:block;overflow:hidden}
+ .profile img{display:block;width:130%}
+ .bio{padding:24px 0 0}
+ .bio p{margin:1em 0;max-width:46ch}
+ .bio h3{font-size:clamp(44px,12vw,68px)}
+}
+@media(max-width:430px){
+ nav{gap:12px;font-size:13px;white-space:nowrap}
+ .brand,.brand img{width:clamp(68px,23vw,98px)}
+ .compact .brand{width:4.9vw}
+}

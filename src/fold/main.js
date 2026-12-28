@@ -2,6 +2,7 @@ import title from './title.png'
 const $=s=>document.querySelector(s), clamp=x=>Math.max(0,Math.min(x,1))
 const heading=$('h1'), dialog=$('dialog'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const logo=new Image()
+const edges=[0,54,103,152,210,260,310,359,410,490,542,596,642]
 logo.onload=()=>{
  const mask=document.createElement('canvas')
  mask.width=642;mask.height=147
@@ -11,7 +12,6 @@ logo.onload=()=>{
  for(let i=0;i<pixels.data.length;i+=4)pixels.data[i+3]*=1-pixels.data[i]/255
  ctx.putImageData(pixels,0,0)
  heading.style.setProperty('--mask','url('+mask.toDataURL()+')')
- const edges=[0,54,103,152,210,260,310,359,410,490,542,596,642]
  edges.slice(1).forEach((end,i)=>{
   const letter=document.createElement('b')
   letter.style.cssText='--left:'+edges[i]/6.42+'%;--right:'+(642-end)/6.42+'%;--delay:'+(i*7%12)*.075+'s'
@@ -38,6 +38,21 @@ const showHouses=false
 if(!showHouses)document.body.classList.add('flat')
 let render
 const cards=[]
+const touch=matchMedia('(hover:none)')
+let pointer
+function revealAtPointer(){
+ if(!pointer||touch.matches)return
+ const {clientX,clientY}=pointer
+ const frame=document.elementFromPoint(clientX,clientY)?.closest('.frame')
+ if(!frame)return
+ const box=frame.getBoundingClientRect()
+ frame.style.setProperty('--x',clientX-box.left+'px')
+ frame.style.setProperty('--y',clientY-box.top+'px')
+}
+addEventListener('pointermove',event=>{
+ pointer=event
+ revealAtPointer()
+},{passive:true})
 function update(){
  const y=scrollY/Math.max(1,$('#home').offsetHeight-$('.stage').offsetHeight)
  document.body.classList.toggle('compact',y>.36)
@@ -48,9 +63,11 @@ function update(){
   const box=card.getBoundingClientRect()
   const d=Math.abs(box.top+box.height/2-innerHeight*.52)/innerHeight
   card.style.setProperty('--crop',reduced.matches?'0%':clamp((d-.22)*1.6)*19+'%')
-  if(matchMedia('(hover:none)').matches)card.style.setProperty('--gray',clamp((d-.14)*3))
+  card.style.setProperty('--gray',touch.matches?clamp((d-.14)*3):1)
  })
+ revealAtPointer()
 }
+touch.addEventListener('change',update)
 addEventListener('scroll',update,{passive:true})
 addEventListener('resize',update)
 update()
@@ -62,7 +79,11 @@ catalog.then(items=>{
   const card=document.createElement('button')
   card.className='card'
   card.innerHTML='<span class="frame"><img alt=""></span><span class="caption"><span></span><small></small><i>↗</i></span>'
-  card.querySelector('img').src=item.photos[0]
+  const photo=card.querySelector('img')
+  photo.src=item.photos[0]
+  const color=photo.cloneNode()
+  color.className='color'
+  photo.after(color)
   card.querySelector('.caption span').textContent=item.title
   card.querySelector('small').textContent='ЖК / '+String(i+1).padStart(2,'0')
   card.onclick=()=>show(item)
@@ -92,7 +113,7 @@ async function intro(){
   }))
   const loaded=images.filter(Boolean)
   if(!loaded.length||!stage.classList.contains('assembling')||scrollY>5)return finish()
-  assemble(stage,heading,logo,loaded,finish)
+  assemble(stage,heading,logo,loaded,finish,edges)
  }catch{finish()}finally{clearTimeout(timeout)}
 }
 intro()
