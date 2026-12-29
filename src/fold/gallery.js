@@ -1,8 +1,9 @@
+import {lettering} from './lettering.js'
 import {planFor,architectureFilm} from './architecture.js'
 import {drawMark} from './line-study.js'
 import SketchWorker from './sketch-worker.js?worker&inline'
 
-function trace(frame,photo,item,finish){
+function trace(frame,photo,item,finish,color){
  const canvas=document.createElement('canvas')
  const scale=Math.min(1,1080/Math.max(photo.naturalWidth,photo.naturalHeight))
  canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale))
@@ -45,7 +46,7 @@ function trace(frame,photo,item,finish){
      pen.drawImage(source,0,0,canvas.width,canvas.height)
     }
     if(t>5.3)canvas.style.opacity=Math.max(0,1-(t-5.3)/.95)
-    if(t>6.1&&frame.classList.contains('tonal'))frame.classList.remove('tonal')
+    if(t>6.1&&frame.classList.contains('tonal')){frame.classList.remove('tonal');color()}
     if(t>=7.4)return done()
     raf=requestAnimationFrame(paint)
    }
@@ -73,24 +74,39 @@ export function gallery(root,items,open,reduced){
   name.firstChild.textContent=String(index+1).padStart(2,'0')
   name.lastChild.textContent=item.title+' ↗'
   frame.setAttribute('aria-label','Открыть проект «'+item.title+'»')
+  lettering(name.firstChild)
+  lettering(name.lastChild)
+  const repeatText=button.textContent
+  const caption=lettering(button)
+  const reserve=button.firstChild.cloneNode(true)
+  reserve.classList.add('reserve')
+  reserve.setAttribute('aria-hidden','true')
+  button.append(reserve)
   let stop,played=false
+  function color(){
+   if(sheet.classList.contains('printed'))return
+   sheet.classList.add('printed')
+   document.body.classList.add('in-color')
+  }
   function finish(){
+   color()
    photo.style.visibility=''
    stop=null
    frame.classList.remove('drawing-now','tonal')
-   button.textContent='Нарисовать ещё раз'
+   caption(repeatText)
   }
   function skip(){
    stop?.()
    finish()
   }
   function play(){
+   sheet.classList.remove('printed')
    photo.style.visibility=''
    played=true
-   button.textContent='Показать рендер'
+   caption('Показать рендер')
    frame.classList.add('drawing-now')
    if(!plan)frame.classList.add('tonal')
-   stop=plan?architectureFilm(frame,plan,finish):trace(frame,photo,item,finish)
+   stop=plan?architectureFilm(frame,plan,finish,color):trace(frame,photo,item,finish,color)
   }
   frame.onclick=name.onclick=()=>{played=true;skip();open(index)}
   button.onclick=()=>stop?skip():play()
@@ -105,6 +121,7 @@ export function gallery(root,items,open,reduced){
    frame.style.aspectRatio=photo.naturalWidth+'/'+photo.naturalHeight
    button.hidden=!supported
    if(!button.hidden)observer.observe(frame)
+   else color()
   }
   photo.onerror=()=>{finish();photo.alt=item.title}
   photo.src=item.photos[0]

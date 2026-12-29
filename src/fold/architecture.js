@@ -162,7 +162,7 @@ function shading(image,kind){
  }
 }
 
-export function architectureFilm(parent,{kind,src},done){
+export function architectureFilm(parent,{kind,src},done,color){
  const canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
  const ctx=canvas.getContext('2d',{alpha:false})
@@ -189,6 +189,7 @@ export function architectureFilm(parent,{kind,src},done){
   last=t
   if(t>=9.6){
    if(shade){ctx.drawImage(image,0,0,W,H);shade=null}
+   if(t>=11.35)color()
    const f=clamp((t-11.35)/2.15)
    canvas.style.opacity=1-f*f*(3-2*f)
    return
