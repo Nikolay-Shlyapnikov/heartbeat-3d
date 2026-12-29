@@ -10,52 +10,17 @@
 <header>
 <a href="#home" class="brand"><img src="./src/fold/brand.png" alt="Градографика, проектное бюро"></a>
 <button id="toggle" aria-expanded="false" aria-controls="sections">Меню</button>
-<nav id="sections" aria-label="Разделы сайта"><a href="#home">Главная</a><a href="#projects">Проекты <sup></sup></a><a href="#process">Как мы работаем</a><a href="#team">Сотрудники</a><a href="#contact">Контакты</a><button id="info">О бюро</button></nav>
+<nav id="sections" aria-label="Разделы сайта"><a href="#home">Главная</a><a href="#projects">Проекты <sup></sup></a><a href="#contact">Контакты</a><button id="info">О бюро</button></nav>
 <svg class="trace" aria-hidden="true"><path pathLength="1"/></svg>
 <span class="jump" aria-hidden="true"></span>
 </header>
 <main>
 <section id="home"><div class="stage">
-<canvas aria-hidden="true"></canvas>
 <h1 aria-label="Градографика"></h1>
-<div class="foot"><span>Жилая архитектура</span><button id="scroll"><i>↓</i> Прокрутите вниз</button><span>Санкт-Петербург</span></div>
 </div></section>
-<div id="projects"></div>
-<section id="process" aria-labelledby="process-heading">
-  <h2 id="process-heading">Как мы работаем</h2>
-  <div class="process-layout">
-    <figure>
-      <div class="drawing">
-        <img width="1672" height="941" loading="lazy" alt="Ступенчатый фасад жилого дома со стороны двора">
-        <div class="compare" hidden>
-          <img alt="" loading="lazy">
-          <i aria-hidden="true">↔</i>
-          <input type="range" min="0" max="100" value="0" aria-label="Доля карандашного эскиза в процентах">
-        </div>
-      </div>
-      <figcaption>
-        <span>Вид со двора</span>
-        <button type="button" disabled>▷ Смотреть прорисовку</button>
-      </figcaption>
-    </figure>
-    <div class="bio">
-      <h3>От эскиза <br>к дому</h3>
-      <p>Первые линии на бумаге задают силуэт дома. Пробуем разную высоту секций, смотрим, где откроется небо над двором и как лягут тени.</p>
-      <p>Затем спускаемся на уровень улицы. Намечаем входы, уточняем пропорции окон. Собираем фасад в цвете и смотрим, каким его увидит человек по дороге домой.</p>
-    </div>
-  </div>
-</section>
-<section id="team" aria-labelledby="team-heading">
-  <h2 id="team-heading">Сотрудники</h2>
-  <div class="profile">
-    <img src="./src/fold/morozova.png" width="1536" height="1024" loading="lazy" alt="Анастасия Морозова за чертежом. Карандашный портрет">
-    <div class="bio">
-      <h3>Анастасия<br>Морозова</h3>
-      <p class="role">Ведущий архитектор</p>
-      <p>Проектирует жилые кварталы и дворы. Начинает с карандашного эскиза, на котором отмечает пути от подъездов к саду, места для встреч и тихие уголки у окон.</p>
-      <small>В бюро с 2019 года</small>
-    </div>
-  </div>
+<section id="projects" aria-labelledby="album-title">
+  <h2 id="album-title">Проекты</h2>
+  <div class="album"></div>
 </section>
 <section id="contact" aria-labelledby="contact-heading">
   <h2 id="contact-heading">Контакты</h2>

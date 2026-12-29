@@ -1,49 +1,11 @@
 import title from './title.png'
-import {sphere} from './sphere.js'
+import {gallery} from './gallery.js'
 import {jumpMenu} from './menu.js'
-import {courtyardFilm} from './courtyard.js'
-import {drafting,comparison} from './drafting.js'
-const $=s=>document.querySelector(s), clamp=x=>Math.max(0,Math.min(x,1))
+import {drafting} from './drafting.js'
+const $=s=>document.querySelector(s)
 const heading=$('h1'), dialog=$('dialog'), reduced=matchMedia('(prefers-reduced-motion: reduce)')
 jumpMenu(reduced)
-setupProcess()
 drafting(reduced)
-function setupProcess(){
- const frame=$('#process .drawing'),picture=frame.querySelector('img')
- const button=$('#process button')
- const embedded=window.foldItems?.find(item=>item.coverPath==='media/moscow/courtyard.jpg')
- const sketch=embedded?.sketch??'media/moscow/study.png'
- const render=embedded?.photos[0]??'media/moscow/courtyard.jpg'
- const compare=comparison(frame,sketch,reduced)
- picture.src=reduced.matches?render:sketch
- if(reduced.matches)compare(true)
- let stop,played=false
- function finish(){
-  stop=null
-  compare(true)
-  button.textContent='↻ Повторить рисунок'
- }
- function play(){
-  compare(false)
-  played=true
-  button.textContent='Показать рендер'
-  stop=courtyardFilm(frame,sketch,finish)
-  picture.src=render
- }
- button.onclick=()=>{
-  if(stop){stop();finish()}
-  else play()
- }
- const observer=new IntersectionObserver(([entry])=>{
-  if(!entry.isIntersecting){
-   if(stop){stop();finish()}
-   return
-  }
-  button.disabled=false
-  if(!played&&!reduced.matches&&entry.intersectionRatio>=.6)play()
- },{threshold:[0,.6]})
- observer.observe(frame)
-}
 const logo=new Image()
 const edges=[0,54,103,152,210,260,310,359,410,490,542,596,642]
 logo.onload=()=>{
@@ -57,7 +19,7 @@ logo.onload=()=>{
  heading.style.setProperty('--mask','url('+mask.toDataURL()+')')
  edges.slice(1).forEach((end,i)=>{
   const letter=document.createElement('b')
-  letter.style.cssText='--left:'+edges[i]/6.42+'%;--right:'+(642-end)/6.42+'%;--delay:'+(i*7%12)*.075+'s'
+  letter.style.cssText='--left:'+edges[i]/6.42+'%;--right:'+(642-end)/6.42+'%;--delay:'+(.15+i*.16)+'s'
   heading.append(letter)
  })
 }
@@ -76,22 +38,11 @@ function show({title,text,photos=[]}){
 }
 $('.close').onclick=()=>dialog.close()
 $('#info').onclick=()=>show({title:'Градографика',text:'Проектное бюро · Санкт-Петербург\n\nЖилая архитектура\nВ коллекции собраны общие виды жилых комплексов и детали фасадов.'})
-$('#scroll').onclick=()=>window.scrollTo(0,showHouses&&scrollY<innerHeight*.6?innerHeight*.94:$('#projects').offsetTop-innerHeight*.1)
-const showHouses=false
-if(!showHouses)document.body.classList.add('flat')
-let render
-
-function update(){
- const y=scrollY/Math.max(1,$('#home').offsetHeight-$('.stage').offsetHeight)
- document.body.classList.toggle('compact',y>.36)
- heading.style.opacity=1-clamp(y*2.35)
- heading.style.transform='translate(-50%,-50%) scale('+(1+(reduced.matches?0:clamp(y*2)*.38))+')'
- if(y<2)render?.(reduced.matches?1:clamp(y))
+function updateHeader(){
+ document.body.classList.toggle('compact',scrollY>5)
 }
-addEventListener('scroll',update,{passive:true})
-addEventListener('resize',update)
-update()
-if(showHouses)import('./house.js').then(m=>{render=m.scene($('canvas'));update()}).catch(()=>document.body.classList.add('flat'))
+addEventListener('scroll',updateHeader,{passive:true})
+updateHeader()
 const catalog=window.foldItems?Promise.resolve(window.foldItems):fetch('./collection.json').then(r=>r.json())
 catalog.then(items=>{
  $('sup').textContent=String(items.length).padStart(2,'0')
@@ -108,14 +59,13 @@ catalog.then(items=>{
   controls.firstChild.onclick=()=>open(current-1)
   controls.lastChild.onclick=()=>open(current+1)
   const article=$('article')
-  article.replaceChildren(h)
+  article.replaceChildren(h,p)
   if(items.length>1)article.append(controls)
-  item.photos.forEach(src=>{
+  item.photos.forEach((src,i)=>{
    const img=new Image()
-   img.alt=item.title;img.src=src
+   img.loading='lazy';img.alt=item.title+' · '+(i+1);img.src=src
    article.append(img)
   })
-  article.append(p)
   dialog.setAttribute('aria-label',item.title)
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
@@ -125,31 +75,5 @@ catalog.then(items=>{
   if(e.key==='ArrowRight')open(current+1)
   if(e.key==='ArrowLeft')open(current-1)
  })
- sphere($('#projects'),items,open,reduced)
+ gallery($('.album'),items,open,reduced)
 }).catch(()=>$('#projects').textContent='Не удалось загрузить проекты. Обновите страницу.')
-
-
-async function intro(){
- if(reduced.matches||scrollY>5)return
- const stage=$('.stage')
- stage.classList.add('assembling')
- const finish=()=>{
-  stage.classList.add('finished')
-  stage.classList.remove('assembling')
- }
- const skip=()=>{if(scrollY>5)finish()}
- addEventListener('scroll',skip,{once:true})
- const timeout=setTimeout(finish,2600)
- try{
-  const [{assemble},items]=await Promise.all([import('./intro.js'),catalog,logo.decode()])
-  const images=await Promise.all(items.flatMap(item=>item.photos).slice(0,12).map(async src=>{
-   const photo=new Image()
-   photo.src=src
-   try{await photo.decode();return photo}catch{return null}
-  }))
-  const loaded=images.filter(Boolean)
-  if(!loaded.length||!stage.classList.contains('assembling')||scrollY>5)return finish()
-  assemble(stage,heading,logo,loaded,finish,edges)
- }catch{finish()}finally{clearTimeout(timeout)}
-}
-intro()

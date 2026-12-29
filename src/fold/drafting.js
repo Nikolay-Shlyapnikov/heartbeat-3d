@@ -150,7 +150,7 @@ export function drafting(reduced){
  },{rootMargin:'0px 0px -9% 0px'})
  document.querySelectorAll('#process,#team,#contact').forEach((section,i)=>{
   if(!reduced.matches)write(section.querySelector('h2'))
-  blueprint(section,i)
+  blueprint(section,section.id==='contact'?2:i)
   observer.observe(section)
  })
  observer.observe(document.querySelector('.stamp'))
