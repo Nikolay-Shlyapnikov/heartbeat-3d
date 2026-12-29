@@ -1,9 +1,12 @@
+import {playback,loadStudy} from './playback.js'
 import {lettering} from './lettering.js'
 import {planFor,architectureFilm} from './architecture.js'
 import {drawMark} from './line-study.js'
 import SketchWorker from './sketch-worker.js?worker&inline'
 
 function trace(frame,photo,item,finish,color){
+ const clock=playback()
+ const controller=new AbortController()
  const canvas=document.createElement('canvas')
  const scale=Math.min(1,1080/Math.max(photo.naturalWidth,photo.naturalHeight))
  canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale))
@@ -13,17 +16,17 @@ function trace(frame,photo,item,finish,color){
  pen.fillRect(0,0,canvas.width,canvas.height)
  pen.fillStyle='#292521'
  frame.append(canvas)
- let worker,raf,stopped=false
+ let worker,stopped=false
  const stop=()=>{
   stopped=true
   worker?.terminate()
-  cancelAnimationFrame(raf)
+  clock.stop()
+  controller.abort()
   canvas.remove()
  }
  const done=()=>{stop();finish()}
  async function prepare(){
-  const source=item.sketch?new Image():photo
-  if(item.sketch){source.src=item.sketch;await source.decode()}
+  const source=item.sketch?await loadStudy(item.sketch,controller.signal):photo
   if(stopped)return
   const bitmap=await createImageBitmap(source,{resizeWidth:canvas.width,resizeHeight:canvas.height})
   if(stopped){bitmap.close();return}
@@ -32,10 +35,8 @@ function trace(frame,photo,item,finish,color){
   worker.onmessage=({data})=>{
    worker.terminate()
    if(!data?.length)return done()
-   let start,offset=0
-   function paint(now){
-    start??=now
-    const t=(now-start)/1000
+   let offset=0
+   function paint(t){
     const limit=data.length*Math.min(1,t/4.6)**2.4
     while(offset<limit){
      drawMark(pen,...data.subarray(offset,offset+8))
@@ -48,14 +49,13 @@ function trace(frame,photo,item,finish,color){
     if(t>5.3)canvas.style.opacity=Math.max(0,1-(t-5.3)/.95)
     if(t>6.1&&frame.classList.contains('tonal')){frame.classList.remove('tonal');color()}
     if(t>=7.4)return done()
-    raf=requestAnimationFrame(paint)
    }
-   raf=requestAnimationFrame(paint)
+   clock.start(paint)
   }
   worker.postMessage({image:bitmap,animate:true,settings:{contrast:item.contrast,hatching:item.hatching??0}},[bitmap])
  }
- prepare().catch(done)
- return stop
+ prepare().catch(()=>{if(!stopped)done()})
+ return {stop,visible:clock.visible}
 }
 
 export function gallery(root,items,open,reduced){
@@ -82,7 +82,7 @@ export function gallery(root,items,open,reduced){
   reserve.classList.add('reserve')
   reserve.setAttribute('aria-hidden','true')
   button.append(reserve)
-  let stop,played=false
+  let film,played=false,visible=false
   function color(){
    if(sheet.classList.contains('printed'))return
    sheet.classList.add('printed')
@@ -91,12 +91,12 @@ export function gallery(root,items,open,reduced){
   function finish(){
    color()
    photo.style.visibility=''
-   stop=null
+   film=null
    frame.classList.remove('drawing-now','tonal')
    caption(repeatText)
   }
   function skip(){
-   stop?.()
+   film?.stop()
    finish()
   }
   function play(){
@@ -106,15 +106,20 @@ export function gallery(root,items,open,reduced){
    caption('Показать рендер')
    frame.classList.add('drawing-now')
    if(!plan)frame.classList.add('tonal')
-   stop=plan?architectureFilm(frame,plan,finish,color):trace(frame,photo,item,finish,color)
+   film=plan?architectureFilm(frame,plan,finish,color):trace(frame,photo,item,finish,color)
+   film.visible(visible)
   }
   frame.onclick=name.onclick=()=>{played=true;skip();open(index)}
-  button.onclick=()=>stop?skip():play()
-  const observer=new IntersectionObserver(([entry])=>{
-   if(!entry.isIntersecting){if(stop)skip();return}
-   if(reduced.matches)skip()
-   else if(!played&&entry.intersectionRatio>=.18)play()
-  },{threshold:[0,.18]})
+  button.onclick=()=>film?skip():play()
+  const observer=new IntersectionObserver(entries=>{
+   const entry=entries[entries.length-1]
+   visible=entry.isIntersecting&&entry.intersectionRatio>0
+   if(film)film.visible(visible)
+   else if(!played&&visible){
+    if(reduced.matches){played=true;skip()}
+    else if(entry.intersectionRatio>=.4)play()
+   }
+  },{threshold:[0,.001,.4]})
   const supported=!!plan||!!(window.Worker&&window.OffscreenCanvas&&window.createImageBitmap)
   if(supported&&!reduced.matches)photo.style.visibility='hidden'
   photo.onload=()=>{

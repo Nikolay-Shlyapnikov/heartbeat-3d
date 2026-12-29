@@ -1,3 +1,4 @@
+import {playback,loadStudy} from './playback.js'
 import view from './view-study.png'
 import house from './house-study.png'
 
@@ -163,6 +164,8 @@ function shading(image,kind){
 }
 
 export function architectureFilm(parent,{kind,src},done,color){
+ const clock=playback()
+ const controller=new AbortController()
  const canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
  const ctx=canvas.getContext('2d',{alpha:false})
@@ -170,21 +173,17 @@ export function architectureFilm(parent,{kind,src},done,color){
  ctx.fillRect(0,0,W,H)
  parent.append(canvas)
  const pencil=draft(plan(kind))
- const image=new Image()
- image.src=src
- let raf,stopped=false,start,last=-1,shade
+ let image,stopped=false,last=-1,shade
  function stop(){
   stopped=true
-  cancelAnimationFrame(raf)
+  clock.stop()
+  controller.abort()
   canvas.remove()
   shade=null
  }
  function finish(){stop();done()}
- function draw(now){
-  start??=now
-  const t=(now-start)/1000
+ function draw(t){
   if(t>=13.5)return finish()
-  raf=requestAnimationFrame(draw)
   if(t-last<.03)return
   last=t
   if(t>=9.6){
@@ -200,10 +199,11 @@ export function architectureFilm(parent,{kind,src},done,color){
   ctx.drawImage(pencil(t),0,0)
   ctx.globalAlpha=1
  }
- image.decode().then(()=>{
+ loadStudy(src,controller.signal).then(result=>{
+  image=result
   if(stopped)return
   shade=shading(image,kind)
-  raf=requestAnimationFrame(draw)
- }).catch(finish)
- return stop
+  clock.start(draw)
+ }).catch(()=>{if(!stopped)finish()})
+ return {stop,visible:clock.visible}
 }
