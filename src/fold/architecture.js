@@ -118,7 +118,7 @@ function draft(strokes){
    const a=s.progress||0,b=clamp((t-s.start)/s.duration)
    if(b<=a)continue
    ctx.globalAlpha=s.opacity
-   ctx.lineWidth=s.weight*1.35
+   ctx.lineWidth=s.weight*2.15
    ctx.beginPath()
    ctx.moveTo(s.x+(s.u-s.x)*a,s.y+(s.v-s.y)*a)
    ctx.lineTo(s.x+(s.u-s.x)*b,s.y+(s.v-s.y)*b)

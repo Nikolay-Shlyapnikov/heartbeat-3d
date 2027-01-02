@@ -10,31 +10,35 @@
 <header>
 <a href="#home" class="brand"><img src="./src/fold/brand.png" alt="Градографика, проектное бюро"></a>
 <button id="toggle" aria-expanded="false" aria-controls="sections">Меню</button>
-<nav id="sections" aria-label="Разделы сайта"><a href="#home">Главная</a><a href="#projects">Проекты <sup></sup></a><a href="#contact">Контакты</a><button id="info">О бюро</button></nav>
+<nav id="sections" aria-label="Разделы сайта"><a href="#home">Главная</a><a href="#projects">Проекты <sup></sup></a><a href="#people">Команда</a><a href="#contact">Контакты</a><button id="info">О бюро</button></nav>
 <svg class="trace" aria-hidden="true"><path pathLength="1"/></svg>
 <span class="jump" aria-hidden="true"></span>
 </header>
 <main>
 <section id="home"><div class="stage">
-<h1 aria-label="Градографика"></h1>
+<h1 aria-label="Градографика"></h1><a id="scroll" href="#projects" aria-label="Перейти к проектам">Проекты ↓</a>
 </div></section>
 <section id="projects" aria-labelledby="album-title">
   <h2 id="album-title">Проекты</h2>
   <div class="album"></div>
 </section>
+<small class="nda">Изображения объектов на сайте изменены в рекламных целях, а также с целью соблюдения условий NDA c заказчиками.</small>
+<section id="people"><h2>Команда</h2><div class="album"></div></section>
 <section id="contact" aria-labelledby="contact-heading">
   <h2 id="contact-heading">Контакты</h2>
   <div class="contact-layout">
-    <div class="bio">
-      <h3>Обсудим<br>проект?</h3>
-      <p>Расскажите, где находится участок и что вы хотите построить. Если у вас пока только идея, начнём с неё.</p>
+    <div class="offices">
+      <p>Москва<br>Санкт-Петербург, ул. Ломаная, 11А</p>
+      <a href="tel:+78123893670">+7 (812) 389-36-70</a><br>
+      <a href="mailto:info@kl.plus">info@kl.plus</a>
+      <p><a href="https://kl.plus/">Промышленно-складские проекты ↗</a></p>
     </div>
     <form class="stamp" method="post" action="./contact">
-      <div class="stamp-title"><strong>Градографика</strong><span>Проектное бюро<br>Санкт-Петербург</span></div>
+      <div class="stamp-title">Будем признательны, если Вы напишите пару строк о проекте, который хотите реализовать. С уважением, Градографика</div>
       <label>Имя<input name="name" autocomplete="name" maxlength="100" required></label>
       <label>Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
       <label class="brief">О проекте<textarea name="message" rows="3" maxlength="1500" required></textarea></label>
-      <div class="stamp-foot"><span>Лист 01</span><button>Отправить заявку ↗</button></div>
+      <div class="stamp-foot"><span>Градографика</span><button>Отправить заявку ↗</button></div>
       <output aria-live="polite"></output>
     </form>
   </div>

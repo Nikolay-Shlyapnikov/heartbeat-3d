@@ -4,11 +4,11 @@ const W=1380,H=390
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
 // Time, duration, contact centre and radii, displacement.
 const presses=[
- [.18,1.67,408,253,161,142,24],
- [1.56,1.78,976,125,179,156,27],
- [2.99,1.56,147,108,144,133,22],
- [3.83,1.58,740,211,172,168,26],
- [4.51,1.37,1205,255,162,143,20]
+ [.18,1.67,408,195,161,142,24],
+ [1.56,1.78,976,195,179,156,27],
+ [2.99,1.56,147,195,144,133,22],
+ [3.83,1.58,740,195,172,168,26],
+ [4.51,1.37,1205,195,162,143,20]
 ]
 
 function relief(logo,ctx){
@@ -59,7 +59,7 @@ function relief(logo,ctx){
   if(lift){
    left=1;right=W-1
    for(let i=0;i<z.length;i++){
-    z[i]=lift*((22-21*detail)*broad[i]+(3-.8*detail)*round[i]+8*detail*edge[i])
+    z[i]=lift*((22-21*detail)*broad[i]+(3-.8*detail)*round[i]+17*detail*edge[i])
    }
   }
   // Light from the upper left. Sample the surface towards the light for soft occlusion.
@@ -76,7 +76,7 @@ function relief(logo,ctx){
     // Close contact shadow, with a wider penumbra away from the raised edge.
     const contact=round[i-4*step]||0
     const cast=(edge[i-2*step]||0)*.4+(edge[i-4*step]||0)*.35+(edge[i-6*step]||0)*.25
-    const shade=diffuse*(1-detail)+detail*(1-edge[i])*(contact*37+cast*33)
+    const shade=diffuse*(1-detail)+detail*(1-edge[i])*(contact*59+cast*57)
     const light=(normal-1)*(68-21*detail)-shade+h*.55+grain[i]*Math.min(5,h)
     const j=i*4
     if(light>0){
@@ -88,11 +88,24 @@ function relief(logo,ctx){
     }
    }
   }
+  if(time>8.65){
+   const boundary=W*(time-8.65)/1.8
+   for(let i=0;i<edge.length;i++){
+    const ink=edge[i]*smooth((boundary-i%W)/60)
+    if(!ink)continue
+    for(let k=0;k<3;k++)rgba[4*i+k]*=1-ink
+    rgba[4*i+3]+=ink*(255-rgba[4*i+3])
+   }
+  }
   ctx.putImageData(frame,0,0)
  }
 }
 
 export function emboss(heading,reduced){
+ const root=document.documentElement
+ const locked=!location.hash&&!scrollY&&!reduced.matches
+ const unlock=()=>root.classList.remove('opening')
+ if(locked){root.classList.add('opening');setTimeout(unlock,14000)}
  const logo=new Image()
  logo.onload=()=>{
   const canvas=document.createElement('canvas')
@@ -103,14 +116,15 @@ export function emboss(heading,reduced){
   let start,last=-100
   function tick(now){
    start??=now
-   const time=reduced.matches||scrollY>innerHeight?9:(now-start)/1000
-   if(time<8.65)requestAnimationFrame(tick)
-   if(now-last<30&&time<8.65)return
+   const time=!locked||reduced.matches?11:(now-start)/1000
+   if(time<10.6)requestAnimationFrame(tick)
+   if(now-last<30&&time<10.6)return
    last=now
    paint(time)
+   if(time>=10.6)unlock()
   }
   requestAnimationFrame(tick)
  }
- logo.onerror=()=>{heading.textContent='ГРАДОГРАФИКА'}
+ logo.onerror=()=>{unlock();heading.textContent='ГРАДОГРАФИКА'}
  logo.src=title
 }

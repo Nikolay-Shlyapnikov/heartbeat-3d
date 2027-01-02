@@ -23,7 +23,9 @@ for(const item of items){
  item.photos=item.photos.map(path=>data('public/'+path))
  if(item.sketch)item.sketch=data('public/'+item.sketch)
 }
-const json=JSON.stringify(items).replaceAll('<','\\u003c')
+const team=JSON.parse(read('src/fold/bureau.json')).team
+for(const item of team)item.photos=item.photos.map(path=>data('public/'+path))
+const json=JSON.stringify({items,team}).replaceAll('<','\\u003c')
 const fontDir='node_modules/@fontsource/caveat/'
 const styles=read('src/fold/style.css','utf8').replace(/@import '@fontsource\/caveat\/([^']+)';/g,(_,file)=>
  read(fontDir+file,'utf8').replace(/url\(\.\/(.*?)\)/g,(_,path)=>'url(data:font/woff2;base64,'+read(fontDir+path).toString('base64')+')'))

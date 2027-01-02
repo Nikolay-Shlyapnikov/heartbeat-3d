@@ -32,27 +32,39 @@ function trace(frame,photo,item,finish,color){
   if(stopped){bitmap.close();return}
   worker=new SketchWorker()
   worker.onerror=done
-  worker.onmessage=({data})=>{
+  worker.onmessage=({data:result})=>{
    worker.terminate()
+   const {strokes:data,shadows}=result||{}
    if(!data?.length)return done()
-   let offset=0
-   function paint(t){
-    const limit=data.length*Math.min(1,t/4.6)**2.4
-    while(offset<limit){
-     drawMark(pen,...data.subarray(offset,offset+8))
-     offset+=8
+   const shadingTime=shadows?2.3:0
+   function pass(marks){
+    let offset=0
+    return fraction=>{
+     const limit=marks.length*Math.min(1,fraction)
+     while(offset<limit){
+      drawMark(pen,...marks.subarray(offset,offset+8))
+      offset+=8
+     }
     }
-    if(t>4.6&&item.sketch){
+   }
+   const outline=pass(data)
+   const shade=shadows&&pass(shadows)
+   function paint(t){
+    outline((t/4.6)**2.4)
+    // Let the finished outlines rest before the pencil returns for shading.
+    if(shade&&t>4.85)shade((t-4.85)/shadingTime)
+    const elapsed=t-shadingTime
+    if(elapsed>4.6&&item.sketch){
      pen.globalAlpha=1
      pen.drawImage(source,0,0,canvas.width,canvas.height)
     }
-    if(t>5.3)canvas.style.opacity=Math.max(0,1-(t-5.3)/.95)
-    if(t>6.1&&frame.classList.contains('tonal')){frame.classList.remove('tonal');color()}
-    if(t>=7.4)return done()
+    if(elapsed>5.3)canvas.style.opacity=Math.max(0,1-(elapsed-5.3)/.95)
+    if(elapsed>6.1&&frame.classList.contains('tonal')){frame.classList.remove('tonal');color()}
+    if(elapsed>=7.4)return done()
    }
    clock.start(paint)
   }
-  worker.postMessage({image:bitmap,animate:true,settings:{contrast:item.contrast,hatching:item.hatching??0}},[bitmap])
+  worker.postMessage({image:bitmap,team:item.team,animate:true,settings:{contrast:item.contrast,hatching:item.hatching??(item.team?65:0)}},[bitmap])
  }
  prepare().catch(()=>{if(!stopped)done()})
  return {stop,visible:clock.visible}
@@ -73,7 +85,7 @@ export function gallery(root,items,open,reduced){
   const plan=planFor(item)
   name.firstChild.textContent=String(index+1).padStart(2,'0')
   name.lastChild.textContent=item.title+' ↗'
-  frame.setAttribute('aria-label','Открыть проект «'+item.title+'»')
+  frame.setAttribute('aria-label',(item.team?'Открыть фото «':'Открыть проект «')+item.title+'»')
   lettering(name.firstChild)
   lettering(name.lastChild)
   const repeatText=button.textContent
@@ -103,7 +115,7 @@ export function gallery(root,items,open,reduced){
    sheet.classList.remove('printed')
    photo.style.visibility=''
    played=true
-   caption('Показать рендер')
+   caption(item.team?'Показать фото':'Показать рендер')
    frame.classList.add('drawing-now')
    if(!plan)frame.classList.add('tonal')
    film=plan?architectureFilm(frame,plan,finish,color):trace(frame,photo,item,finish,color)
@@ -122,14 +134,51 @@ export function gallery(root,items,open,reduced){
   },{threshold:[0,.001,.4]})
   const supported=!!plan||!!(window.Worker&&window.OffscreenCanvas&&window.createImageBitmap)
   if(supported&&!reduced.matches)photo.style.visibility='hidden'
+  function sizePlate(width,height){
+   photo.classList.toggle('portrait',height>width)
+   frame.style.aspectRatio=width+'/'+height
+  }
+  if(item.width&&item.height)sizePlate(item.width,item.height)
   photo.onload=()=>{
-   frame.style.aspectRatio=photo.naturalWidth+'/'+photo.naturalHeight
+   sizePlate(photo.naturalWidth,photo.naturalHeight)
    button.hidden=!supported
    if(!button.hidden)observer.observe(frame)
    else color()
   }
   photo.onerror=()=>{finish();photo.alt=item.title}
   photo.src=item.photos[0]
-  root.append(sheet)
+  const address=document.createElement('span')
+  address.textContent=item.address||item.title
+  if(!item.team)frame.append(address)
+  const row=document.createElement('div')
+  row.className='story'
+  const aside=document.createElement('div')
+  aside.innerHTML='<h3></h3><div class="pages" tabindex="0"></div><div class="reader"><button aria-label="Назад по тексту">←</button><small></small><button aria-label="Далее по тексту">→</button></div>'
+  const pages=aside.children[1],nav=aside.lastChild
+  aside.firstChild.textContent=item.team?item.title:index===0?'Сильные стороны бизнеса':''
+  pages.textContent=item.story
+  if(!item.team&&!index){
+   const link=document.createElement('a')
+   link.href='https://kl.plus/'
+   link.textContent=' Промышленно-складские проекты ↗'
+   pages.append(link)
+  }
+  function update(){
+   const width=pages.clientWidth
+   if(!width)return
+   const total=Math.round(pages.scrollWidth/width)
+   const current=Math.round(pages.scrollLeft/width)+1
+   nav.hidden=total<=1
+   nav.children[1].textContent=current+' / '+total
+   nav.firstChild.disabled=current===1
+   nav.lastChild.disabled=current>=total
+  }
+  nav.firstChild.onclick=()=>pages.scrollBy({left:-pages.clientWidth})
+  nav.lastChild.onclick=()=>pages.scrollBy({left:pages.clientWidth})
+  pages.onscroll=update
+  new ResizeObserver(update).observe(pages)
+  new MutationObserver(update).observe(sheet,{attributeFilter:['class']})
+  row.append(sheet,aside)
+  root.append(row)
  })
 }

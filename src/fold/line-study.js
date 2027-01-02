@@ -1,5 +1,5 @@
 // Trace ridges of the gradient, then draw simplified contours with a tapered nib.
-export function lineStudy(source,record,{contrast=100,hatching=100}={}){
+export function lineStudy(source,record,{contrast=100,hatching=100}={},onTone){
  const {width:w,height:h}=source
  const sheet=typeof document==='undefined'?new OffscreenCanvas(w,h):document.createElement('canvas')
  sheet.width=w;sheet.height=h
@@ -31,6 +31,23 @@ export function lineStudy(source,record,{contrast=100,hatching=100}={}){
   let count=0
   for(let i=0;i<256;i++)if((count+=histogram[i])>=size*q)return i/255
  }
+ // Preserve broad shadows and facial features even where no contour was traced.
+ if(onTone){
+  const tone=pen.createImageData(w,h)
+  const low=quantile(.025),range=Math.max(.35,quantile(.97)-low)
+  for(let i=0;i<size;i++){
+   const shadow=Math.max(0,Math.min(1,1-(fine[i]-low)/range))
+   const detail=(broad[i]-fine[i])*.64+(soft[i]-fine[i])*.56
+   const grain=((i*16807%101)/100-.5)*.045
+   const depth=Math.max(0,.64*shadow**1.45+detail+grain*shadow)
+   const value=255-218*depth
+   tone.data[4*i]=value
+   tone.data[4*i+1]=value
+   tone.data[4*i+2]=value+depth*4
+   tone.data[4*i+3]=255
+  }
+  onTone(tone)
+ }
  const black=quantile(.19*hatching/100),middle=quantile(.41)
  pen.filter='none'
  pen.fillStyle='#fff'
@@ -41,7 +58,7 @@ export function lineStudy(source,record,{contrast=100,hatching=100}={}){
   alpha=Math.min(1,alpha*contrast/100)
   const s=over*rand(),e=over*rand()
   if(record)record(x,y,a,b,width,alpha,s,e)
-  drawMark(pen,x,y,a,b,width,alpha,s,e)
+  if(!onTone)drawMark(pen,x,y,a,b,width,alpha,s,e)
  }
  // Vary the hand angle between small groups, stopping at changes of tone.
  function inShadow(x,y){
