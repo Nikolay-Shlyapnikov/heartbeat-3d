@@ -1,19 +1,20 @@
 import {lineStudy} from './line-study.js'
 
-self.onmessage=({data:{image,settings,animate,team}})=>{
+self.onmessage=({data:{image,settings,animate,focus}})=>{
  try{
+  if(focus){
+   const {order,paths,shadows}=sequence(image,focus)
+   self.postMessage({order,paths,shadows},[order.buffer,paths.buffer,shadows.buffer])
+   return
+  }
   if(animate){
    const lines=[]
-   let tone
-   lineStudy(image,(...mark)=>lines.push(mark),settings,team?layer=>{tone=layer}:undefined)
+   lineStudy(image,(...mark)=>lines.push(mark),settings)
    // Establish the long facade edges before the shorter details.
    const length=([x,y,a,b])=>(a-x)**2+(b-y)**2
    lines.sort((a,b)=>length(b)-length(a))
    const strokes=new Float32Array(lines.flat())
-   const transfer=[strokes.buffer]
-   const shadows=tone?shadowStrokes(tone):null
-   if(shadows)transfer.push(shadows.buffer)
-   self.postMessage({strokes,shadows},transfer)
+   self.postMessage({strokes},[strokes.buffer])
    return
   }
   const result=lineStudy(image,null,settings).transferToImageBitmap()
@@ -25,42 +26,96 @@ self.onmessage=({data:{image,settings,animate,team}})=>{
  }
 }
 
-// Keep this pencil pass independent of lineStudy's random sequence so
-// replaying the outlines gives exactly the same drawing as before.
-function shadowStrokes({width:w,height:h,data}){
- let seed=517
- const random=()=>((seed=seed*16807%2147483647)/2147483647)
- const depth=(x,y)=>x<0||y<0||x>=w||y>=h?0:1-data[4*(Math.floor(y)*w+Math.floor(x))]/255
- const marks=[]
- const scale=Math.max(w,h)/1080
- // Each group follows one wrist movement. Return across the deepest shadows.
- for(let pass=0;pass<2;pass++){
-  for(let i=0;i<(pass?1150:2050);i++){
-   const x=random()*w,y=random()*h
-   const angle=(pass ? .59 : -.91)+.23*Math.sin(x/90+y/130)+.19*(random()-.5)
-   const dx=Math.cos(angle),dy=Math.sin(angle)
-   const gap=(1.65+random()*.85)*scale
-   const span=(12+random()*15)*scale
-   const order=pass*2+Math.hypot(x/w-.48,y/h-.36)+.09*Math.sin(x/80)+random()*.04
-   const threshold=pass ? .29 : .054
-   for(let j=-5;j<=5;j++){
-    const u=x-dy*j*gap,v=y+dx*j*gap
-    const tone=depth(u,v)
-    if(tone<=threshold)continue
-    const extent=sign=>{
-     const max=span*(.6+.55*random())
-     let d=scale
-     while(d<max&&depth(u+sign*d*dx,v+sign*d*dy)>Math.max(threshold,tone*.48))d+=2*scale
-     return sign*d
+// Follow connected graphite marks on the actual illustration. Each pixel is
+// scheduled once. Thin contours come first, dense areas get a second pass.
+function sequence(image,[fx,fy]){
+ const {width:w,height:h}=image
+ const ctx=new OffscreenCanvas(w,h).getContext('2d')
+ ctx.drawImage(image,0,0)
+ const pixels=new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
+ const n=w*h,kind=new Uint8Array(n),order=new Uint32Array(n)
+ const light=i=>pixels[i]&255
+ const r=Math.max(2,Math.round(Math.max(w,h)/320))
+ for(let i=0;i<n;i++){
+  const value=light(i)
+  if(value>242)continue
+  const edge=Math.max(light(i-r),light(i+r),light(i-r*w),light(i+r*w))
+  kind[i]=value<198&&edge>205?1:2
+ }
+ // Start near the eyes or working hands. Local walks follow long lines
+ // beyond a block before the pencil moves to another part of the sheet.
+ const blocks=[]
+ for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
+  blocks.push({x,y,d:Math.hypot(x+16-w*fx,y+16-h*fy)+18*Math.sin(x*.021+y*.032)})
+ }
+ blocks.sort((a,b)=>a.d-b.d)
+ const steps=[1,1+w,w,w-1,-1,-1-w,-w,1-w]
+ const turns=[0,1,-1,2,-2,3,-3,4]
+ const contours=[]
+ let count=0
+ function follow(i){
+  const start=count
+  let direction=0
+  while(true){
+   order[count++]=i
+   kind[i]=0
+   let next=-1
+   for(const turn of turns){
+    const d=(direction+turn+8)%8,j=i+steps[d]
+    if(kind[j]===1&&Math.abs(i%w-j%w)<=1){
+     direction=d
+     next=j
+     break
     }
-    const a=extent(-1),b=extent(1)
-    if(b-a<5*scale)continue
-    const pressure=(tone-threshold)*(.37+.21*random())
-    const width=(.85+1.15*tone+random()*.54)*scale
-    marks.push({order,points:[u+a*dx,v+a*dy,u+b*dx,v+b*dy,width,pressure,random(),random()]})
+   }
+   if(next<0)break
+   i=next
+  }
+  if(count-start>=4)contours.push({start,end:count})
+ }
+ for(const block of blocks){
+  for(let y=block.y;y<Math.min(h,block.y+32);y++){
+   for(let x=block.x;x<Math.min(w,block.x+32);x++){
+    const i=y*w+x
+    if(kind[i]===1)follow(i)
    }
   }
  }
- marks.sort((a,b)=>a.order-b.order)
- return new Float32Array(marks.flatMap(mark=>mark.points))
+ // Lead with a few sustained lines, then fill in the nearby shorter marks.
+ const scale=Math.max(w,h)
+ const main=contours.filter(c=>c.end-c.start>scale*.065).slice(0,26)
+ const paths=[]
+ for(const [index,c] of main.entries()){
+  c.lead=true
+  paths.push(c.start,c.end,index*1.65/main.length)
+ }
+ for(const [index,c] of contours.entries()){
+  if(!c.lead)paths.push(c.start,c.end,1.65+2.55*index/contours.length)
+ }
+
+ // Follow diagonal runs of graphite in the shaded areas. Adjacent runs
+ // reverse direction like a pencil travelling back and forth.
+ const runs=[]
+ for(let d=0;d<w+h-1;d+=2){
+  const max=Math.min(w-1,d)
+  let x=Math.max(0,d-h+1)
+  while(x<=max){
+   if(kind[(d-x)*w+x]!==2){x++;continue}
+   const start=x
+   let end=x++
+   while(x<=max&&x-end<=4&&x-start<80){
+    if(kind[(d-x)*w+x]===2)end=x
+    x++
+   }
+   const mid=(start+end)/2
+   const distance=Math.hypot(mid-w*fx,d-mid-h*fy)/scale
+   const rank=distance+.04*Math.sin(d*.47)+.023*Math.sin(d*.137)
+   const a=(d-start)*w+start,b=(d-end)*w+end
+   runs.push({rank,a:d%4?a:b,b:d%4?b:a})
+  }
+ }
+ runs.sort((a,b)=>a.rank-b.rank)
+ const shadows=new Uint32Array(2*runs.length)
+ runs.forEach(({a,b},i)=>{shadows[2*i]=a;shadows[2*i+1]=b})
+ return {order:order.slice(0,count),paths:new Float32Array(paths),shadows}
 }

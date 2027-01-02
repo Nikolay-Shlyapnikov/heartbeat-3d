@@ -24,7 +24,10 @@ for(const item of items){
  if(item.sketch)item.sketch=data('public/'+item.sketch)
 }
 const team=JSON.parse(read('src/fold/bureau.json')).team
-for(const item of team)item.photos=item.photos.map(path=>data('public/'+path))
+for(const item of team){
+ item.photos=item.photos.map(path=>data('public/'+path))
+ item.sketch=data('public/'+item.sketch)
+}
 const json=JSON.stringify({items,team}).replaceAll('<','\\u003c')
 const fontDir='node_modules/@fontsource/caveat/'
 const styles=read('src/fold/style.css','utf8').replace(/@import '@fontsource\/caveat\/([^']+)';/g,(_,file)=>

@@ -1,6 +1,7 @@
 import {playback,loadStudy} from './playback.js'
 import {lettering} from './lettering.js'
 import {planFor,architectureFilm} from './architecture.js'
+import {drawStudy} from './study.js'
 import {drawMark} from './line-study.js'
 import SketchWorker from './sketch-worker.js?worker&inline'
 
@@ -8,7 +9,9 @@ function trace(frame,photo,item,finish,color){
  const clock=playback()
  const controller=new AbortController()
  const canvas=document.createElement('canvas')
- const scale=Math.min(1,1080/Math.max(photo.naturalWidth,photo.naturalHeight))
+ const displaySize=Math.max(frame.clientWidth,frame.clientHeight)*devicePixelRatio
+ const resolution=item.team?Math.min(1440,Math.max(800,displaySize)):1080
+ const scale=Math.min(1,resolution/Math.max(photo.naturalWidth,photo.naturalHeight))
  canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale))
  canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale))
  const pen=canvas.getContext('2d')
@@ -34,26 +37,20 @@ function trace(frame,photo,item,finish,color){
   worker.onerror=done
   worker.onmessage=({data:result})=>{
    worker.terminate()
-   const {strokes:data,shadows}=result||{}
-   if(!data?.length)return done()
-   const shadingTime=shadows?2.3:0
-   function pass(marks){
-    let offset=0
-    return fraction=>{
-     const limit=marks.length*Math.min(1,fraction)
-     while(offset<limit){
-      drawMark(pen,...marks.subarray(offset,offset+8))
-      offset+=8
-     }
-    }
+   if(!result)return done()
+   if(item.team){
+    clock.start(drawStudy(pen,source,result,color,done))
+    return
    }
-   const outline=pass(data)
-   const shade=shadows&&pass(shadows)
-   function paint(t){
-    outline((t/4.6)**2.4)
-    // Let the finished outlines rest before the pencil returns for shading.
-    if(shade&&t>4.85)shade((t-4.85)/shadingTime)
-    const elapsed=t-shadingTime
+   const data=result.strokes
+   if(!data?.length)return done()
+   let offset=0
+   function paint(elapsed){
+    const limit=data.length*Math.min(1,elapsed/4.6)**2.4
+    while(offset<limit){
+     drawMark(pen,...data.subarray(offset,offset+8))
+     offset+=8
+    }
     if(elapsed>4.6&&item.sketch){
      pen.globalAlpha=1
      pen.drawImage(source,0,0,canvas.width,canvas.height)
@@ -64,7 +61,7 @@ function trace(frame,photo,item,finish,color){
    }
    clock.start(paint)
   }
-  worker.postMessage({image:bitmap,team:item.team,animate:true,settings:{contrast:item.contrast,hatching:item.hatching??(item.team?65:0)}},[bitmap])
+  worker.postMessage({image:bitmap,focus:item.focus,animate:true,settings:{contrast:item.contrast,hatching:item.hatching??0}},[bitmap])
  }
  prepare().catch(()=>{if(!stopped)done()})
  return {stop,visible:clock.visible}
@@ -117,7 +114,7 @@ export function gallery(root,items,open,reduced){
    played=true
    caption(item.team?'Показать фото':'Показать рендер')
    frame.classList.add('drawing-now')
-   if(!plan)frame.classList.add('tonal')
+   if(!plan&&!item.team)frame.classList.add('tonal')
    film=plan?architectureFilm(frame,plan,finish,color):trace(frame,photo,item,finish,color)
    film.visible(visible)
   }
